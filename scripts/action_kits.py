@@ -97,14 +97,6 @@ def _response_kit(basis, total_rej, multi_rate, wp_dist, wp_total,
             "confidence": "medium",
         })
 
-    # Multi-basis stacking warning
-    if multi_rate > 0.8:
-        recs.append({
-            "recommendation": "Address all rejection bases — this examiner stacks grounds.",
-            "evidence": f"{multi_rate:.0%} of OAs assert 2+ statutory bases. Leaving one unaddressed risks a maintained rejection on that basis.",
-            "confidence": "high",
-        })
-
     return recs
 
 
