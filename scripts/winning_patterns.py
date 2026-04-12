@@ -239,6 +239,34 @@ def fetch_winning_patterns(
     interview_rate = sum(1 for p in patterns if p["pattern"]["had_interview"]) / len(patterns) if patterns else 0
     claims_change_rate = sum(1 for p in patterns if p["pattern"]["had_claims_change"]) / len(patterns) if patterns else 0
 
+    # Per-basis winning pattern breakdown: for each §-type, how did
+    # allowed apps that faced that rejection type get to allowance?
+    per_app_bases = rejection_fingerprint.get("per_app_bases", {})
+    basis_breakdown: dict[str, dict] = {}
+    for basis in ("101", "102", "103", "112", "DP"):
+        # Find allowed apps that had this basis in their rejection history
+        basis_patterns = [
+            p for p in patterns
+            if basis in per_app_bases.get(p["application_number"], [])
+        ]
+        if not basis_patterns:
+            continue
+        basis_breakdown[basis] = {
+            "total": len(basis_patterns),
+            "pattern_distribution": dict(Counter(
+                p["pattern"]["primary"] for p in basis_patterns
+            )),
+            "interview_rate": (
+                sum(1 for p in basis_patterns if p["pattern"]["had_interview"])
+                / len(basis_patterns)
+            ),
+            "claims_change_rate": (
+                sum(1 for p in basis_patterns if p["pattern"]["had_claims_change"])
+                / len(basis_patterns)
+            ),
+            "apps": [p["application_number"] for p in basis_patterns],
+        }
+
     canonical_call = f"get_application_documents(per allowed app, {len(allowed_apps)} apps)"
 
     return {
@@ -260,6 +288,20 @@ def fetch_winning_patterns(
                 "previously-allowed cases (rare but possible via withdrawal "
                 "of allowance)."
             ),
+        ),
+        "basis_breakdown": _provenance(
+            value=basis_breakdown,
+            source_apps=apps_analyzed,
+            source_calls=[canonical_call],
+            threshold=(
+                "For each rejection basis (§101/§102/§103/§112/DP), find "
+                "allowed apps that had that basis in their rejection history "
+                "(from per_app_bases in the rejection fingerprint), and "
+                "report the winning pattern distribution. This answers: "
+                "'For cases where this examiner asserted §101, what did "
+                "applicants do to get allowed?'"
+            ),
+            what_would_change_it="New allowances involving different rejection bases.",
         ),
         "interview_rate_in_allowed": _provenance(
             value=interview_rate,
