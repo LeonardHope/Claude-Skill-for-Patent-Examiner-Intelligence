@@ -50,7 +50,8 @@ This tool does the assembly automatically and goes further: it shows how many of
 | **§5 Appeal Posture** | PTAB appeal outcomes, reversal rate, grounds distribution, appeal rate, small-sample caveat |
 | **§6 Twin Cases** | CPC-matched cases in the docket with outcomes, OA counts, and winning patterns — shows how similar cases fared |
 | **§7 Confidence** | Overall confidence level (high/medium/low), red flags (thin sample, new examiner, high abandonment, missing data, stale data) |
-| **Winning Patterns** | What applicants did to get allowed — amendment, interview, RCE, after-final, argument-only, first-action allowance |
+| **Winning Patterns** | What applicants did to get allowed — amendment, interview, RCE, after-final, argument-only, first-action allowance. Broken down by rejection basis: "for cases where §101 was asserted, what pattern preceded allowance?" |
+| **Verbatim Amendments (V2)** | The actual claim amendments that overcame each rejection basis, shown as embedded PDF page images. Tracks the per-OA timeline to find the exact response that caused the examiner to withdraw §101, §103, etc. |
 | **Action Kits** | Data-driven recommendations for Response Strategy, Interview Value, Appeal/RCE Strategy, and What to Expect |
 
 Every metric is wrapped in a **reasoning-trace provenance struct** (`{value, source_apps, source_calls, threshold, what_would_change_it}`) so the dashboard's "Why" buttons have real data to surface.
@@ -110,7 +111,7 @@ python3 get_started.py
 
 The setup wizard will:
 1. Create a Python virtual environment (`.venv`)
-2. Install dependencies (`requests`, `python-dotenv`, `Jinja2`)
+2. Install dependencies (`requests`, `python-dotenv`, `Jinja2`, `pypdf`, `pytesseract`, `pdf2image`)
 3. Prompt for your USPTO ODP API key ([get one free](https://data.uspto.gov/myodp))
 4. Save the key to `.env` (git-ignored, mode 600)
 
@@ -127,8 +128,12 @@ All modules built and operational:
 - Per-examiner JSON caching (30-day freshness)
 - SKILL.md routing brain with prompt templates for Claude-in-conversation tasks
 
-### V2 — Verbatim language layer
-Adds PDF extraction of interview summaries and successful applicant responses to attach the *exact phrasings* that worked. V1 tells the attorney *what* worked; V2 supplies *the words to use*.
+### V2 — Complete
+Verbatim amendment layer. For each allowed case in the examiner's docket, identifies the **specific claim amendment that caused the examiner to withdraw each rejection basis** (§101, §102, §103, etc.). Tracks the per-OA rejection timeline to find the exact transition point where each basis was dropped, downloads the CLM document filed in that window, and embeds the actual PDF pages as images in the dashboard. The attorney sees the exact claims as filed — not OCR'd text, not a summary, the real document.
+
+V1 told the attorney *what type of action* worked (amendment, interview, RCE). V2 shows them *the actual claim language* that convinced this specific examiner to withdraw the rejection.
+
+Requires Tesseract OCR and poppler-utils as system dependencies (`brew install tesseract poppler`).
 
 ## Data sources and caveats
 
