@@ -350,6 +350,70 @@
     }
     .download-btn:hover { background: var(--bg); border-color: var(--accent); color: var(--accent); }
 
+    /* Drill-down overlay panel */
+    .drilldown-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.4);
+      z-index: 1000;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 60px 24px;
+      overflow-y: auto;
+    }
+    .drilldown-overlay.active { display: flex; }
+    .drilldown-panel {
+      background: var(--card-bg);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+      max-width: 800px;
+      width: 100%;
+      max-height: 80vh;
+      overflow-y: auto;
+      padding: 32px;
+    }
+    .drilldown-panel h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .drilldown-panel .subtitle {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+    .drilldown-panel .close-btn {
+      float: right;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    .drilldown-panel .close-btn:hover { background: var(--bg); color: var(--text); }
+    .drilldown-panel table { margin-top: 12px; }
+    .drilldown-panel .provenance {
+      margin-top: 20px;
+      padding: 16px;
+      background: var(--bg);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+    .drilldown-panel .provenance dt {
+      font-weight: 700;
+      color: var(--text);
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      margin-top: 8px;
+    }
+    .drilldown-panel .provenance dt:first-child { margin-top: 0; }
+
     /* Print styles */
     @media print {
       body { padding: 0; background: #fff; }
@@ -747,6 +811,25 @@
     </div>
 
     {# ──────────────────────────────────────────────────────────── #}
+    {#  Data Methodology                                            #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="card" style="margin-top: 24px;">
+      <h2>Data Methodology &amp; Limitations</h2>
+      <div style="font-size: 13px; color: var(--text-muted); line-height: 1.7;">
+        <p>This profile is compiled from publicly available data on the <strong>USPTO Open Data Portal (ODP)</strong> and the <strong>DSAPI Office Actions</strong> endpoints. Every metric can be verified by clicking "Why this" on the corresponding chart or panel.</p>
+        <p style="margin-top: 12px;"><strong>Data sources and coverage:</strong></p>
+        <ul style="margin: 8px 0 0 20px;">
+          <li><strong>Examiner's docket</strong> — retrieved via ODP patent application search, filtered by <code>examinerNameText</code> and <code>groupArtUnitNumber</code>. This field reflects the <em>current</em> examiner assignment only; applications reassigned to other examiners are not visible.</li>
+          <li><strong>Rejection data</strong> — retrieved from the DSAPI <code>oa_rejections</code> endpoint. Coverage begins <strong>June 2018</strong> with a ~180-day lag from current date. Rejections before June 2018 are not in this dataset.</li>
+          <li><strong>Citation data</strong> — retrieved from the DSAPI <code>oa_citations</code> endpoint. Coverage varies by case. Only examiner-cited and OA-cited references are counted; applicant-submitted IDS references are excluded.</li>
+          <li><strong>Appeal data</strong> — retrieved from the ODP PTAB appeal decisions endpoint, joined to the docket by application number.</li>
+          <li><strong>Status classification</strong> — the "allowed / pending / abandoned" bucketing is a heuristic based on keyword matching against the <code>applicationStatusDescriptionText</code> field. It is not legally definitive. "Allowed" includes cases with a Notice of Allowance even if the issue fee hasn't been paid. Verify critical dispositions against <a href="https://patentcenter.uspto.gov" style="color: var(--accent);">USPTO Patent Center</a>.</li>
+        </ul>
+        <p style="margin-top: 12px;"><strong>What this tool does NOT provide:</strong> legal advice, predictions with guaranteed accuracy, or access to non-public prosecution data. This tool surfaces patterns from public data to support — not replace — the attorney's professional judgment.</p>
+      </div>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
     {#  Footer: provenance metadata                                 #}
     {# ──────────────────────────────────────────────────────────── #}
     <div class="footer">
@@ -756,8 +839,13 @@
       in {{ profile._meta.total_duration_seconds }}s
       {% if profile._meta.from_cache %}&nbsp;·&nbsp; <em>from cache</em>{% endif %}
       <br>
-      Claude Skill for Patent Examiner Intelligence &nbsp;·&nbsp; V1 thin slice
+      Claude Skill for Patent Examiner Intelligence
     </div>
+  </div>
+
+  {# Drill-down overlay (populated by JS click handlers) #}
+  <div class="drilldown-overlay" id="drilldown-overlay" onclick="if(event.target===this)closeDrilldown()">
+    <div class="drilldown-panel" id="drilldown-panel"></div>
   </div>
 
   {# ECharts library, inlined from vendor/echarts.min.js #}
@@ -929,6 +1017,106 @@
       statusChart.resize();
       filingsChart.resize();
     });
+
+    // ── Drill-down panel ──────────────────────────────────────────
+    function openDrilldown(title, subtitle, apps, provenance) {
+      const panel = document.getElementById('drilldown-panel');
+      const overlay = document.getElementById('drilldown-overlay');
+      let html = `<button class="close-btn" onclick="closeDrilldown()">Close</button>`;
+      html += `<h3>${title}</h3>`;
+      html += `<div class="subtitle">${subtitle}</div>`;
+      if (apps && apps.length > 0) {
+        html += `<table><thead><tr><th>App</th><th>Title</th><th>Filed</th><th>Status</th></tr></thead><tbody>`;
+        apps.slice(0, 50).forEach(a => {
+          const statusClass = {allowed:'badge-allowed',pending:'badge-pending',abandoned:'badge-abandoned'}[a.status_bucket] || 'badge-other';
+          html += `<tr>
+            <td><code>${a.application_number}</code></td>
+            <td>${(a.title||'').slice(0,55)}${(a.title||'').length>55?'…':''}</td>
+            <td>${a.filing_date||''}</td>
+            <td><span class="badge ${statusClass}">${a.status_bucket||'?'}</span></td>
+          </tr>`;
+        });
+        html += `</tbody></table>`;
+        if (apps.length > 50) html += `<div style="margin-top:8px;color:var(--text-muted);font-size:12px;">Showing first 50 of ${apps.length} apps.</div>`;
+      }
+      if (provenance) {
+        html += `<dl class="provenance">`;
+        if (provenance.threshold) html += `<dt>Threshold</dt><dd>${provenance.threshold}</dd>`;
+        if (provenance.what_would_change_it) html += `<dt>What would change it</dt><dd>${provenance.what_would_change_it}</dd>`;
+        if (provenance.source_calls && provenance.source_calls.length) html += `<dt>Source call</dt><dd><code>${provenance.source_calls[0]}</code></dd>`;
+        html += `</dl>`;
+      }
+      panel.innerHTML = html;
+      overlay.classList.add('active');
+    }
+    function closeDrilldown() {
+      document.getElementById('drilldown-overlay').classList.remove('active');
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrilldown(); });
+
+    // ── Chart click handlers — drill into underlying apps ──────
+    // Status donut: click a slice to see apps in that bucket
+    statusChart.on('click', function(params) {
+      const bucket = params.name.toLowerCase();
+      const apps = profileData.apps.filter(a => a.status_bucket === bucket);
+      openDrilldown(
+        `${params.name}: ${params.value} applications`,
+        `All apps in the "${bucket}" status bucket for ${profileData.examiner}.`,
+        apps,
+        profileData.metrics.status_breakdown
+      );
+    });
+
+    // Rejection fingerprint: click a bar to see apps with that basis
+    if (rejEl && profileData.rejection_fingerprint) {
+      const rejChartEl = echarts.getInstanceByDom(rejEl);
+      if (rejChartEl) {
+        rejChartEl.on('click', function(params) {
+          const basis = params.name.replace('§', '');
+          const sourceApps = profileData.rejection_fingerprint.rejections_by_basis.source_apps || [];
+          const apps = profileData.apps.filter(a => sourceApps.includes(a.application_number));
+          openDrilldown(
+            `${params.name} rejections: ${params.value} records`,
+            `Apps in ${profileData.examiner}'s docket that received ${params.name} rejections.`,
+            apps,
+            profileData.rejection_fingerprint.rejections_by_basis
+          );
+        });
+      }
+    }
+
+    // Filings-by-year bar: click to see apps filed in that year
+    filingsChart.on('click', function(params) {
+      const year = params.name;
+      const apps = profileData.apps.filter(a => (a.filing_date || '').startsWith(year));
+      openDrilldown(
+        `Filed in ${year}: ${apps.length} applications`,
+        `Applications in ${profileData.examiner}'s docket originally filed in ${year}.`,
+        apps,
+        profileData.metrics.sample_size
+      );
+    });
+
+    // Actions-to-allowance histogram: click to see apps with that OA count
+    if (histEl && profileData.disposition_stats) {
+      const histChartEl = echarts.getInstanceByDom(histEl);
+      if (histChartEl) {
+        const oaCounts = profileData.rejection_fingerprint
+          ? profileData.rejection_fingerprint.per_app_oa_count || {}
+          : {};
+        histChartEl.on('click', function(params) {
+          const oaTarget = parseInt(params.name) || 0;
+          const allowedApps = profileData.apps.filter(a => a.status_bucket === 'allowed');
+          const matching = allowedApps.filter(a => (oaCounts[a.application_number] || 0) === oaTarget);
+          openDrilldown(
+            `Allowed after ${oaTarget} OA${oaTarget !== 1 ? 's' : ''}: ${matching.length} applications`,
+            `Applications that reached allowance after ${oaTarget} rejecting office action${oaTarget !== 1 ? 's' : ''}.`,
+            matching,
+            profileData.disposition_stats.actions_to_allowance_histogram
+          );
+        });
+      }
+    }
 
     // ── Download as self-contained HTML ─────────────────────────
     function downloadHTML() {
