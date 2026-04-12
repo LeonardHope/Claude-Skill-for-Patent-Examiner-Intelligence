@@ -76,6 +76,14 @@
       font-size: 15px;
     }
     .header-meta .subtitle strong { color: var(--text); font-weight: 600; }
+    .header-meta .caveat {
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-top: 10px;
+      font-style: italic;
+      max-width: 620px;
+      line-height: 1.5;
+    }
     .hero-stats {
       display: flex;
       gap: 48px;
@@ -257,9 +265,20 @@
         <div class="eyebrow">Patent Examiner Intelligence</div>
         <h1>{{ profile.examiner }}</h1>
         <div class="subtitle">
-          <strong>Art Unit {{ profile.art_unit }}</strong> &nbsp;·&nbsp;
-          {{ profile.years }} years of history &nbsp;·&nbsp;
-          Filed between {{ profile.date_range.from }} and {{ profile.date_range.to }}
+          <strong>Art Unit {{ profile.art_unit }}</strong>
+          {% if profile.effective_date_range and profile.effective_date_range.pretty_from %}
+          &nbsp;·&nbsp;
+          Docket covers
+          <strong>{{ profile.effective_date_range.pretty_from }} – {{ profile.effective_date_range.pretty_to }}</strong>
+          ({{ profile.effective_date_range.span_description }})
+          {% else %}
+          &nbsp;·&nbsp; No applications in window
+          {% endif %}
+        </div>
+        <div class="caveat">
+          The ODP API surfaces only the <em>current</em> examiner assignment for each case —
+          any applications this examiner worked on that have since been reassigned are
+          not visible here.
         </div>
       </div>
       <div class="hero-stats">

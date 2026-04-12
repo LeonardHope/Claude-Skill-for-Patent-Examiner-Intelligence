@@ -48,6 +48,83 @@ def _provenance(value, source_apps, source_calls, threshold, what_would_change_i
 
 # ── Data extraction helpers ───────────────────────────────────────────
 
+def _compute_effective_range(apps: list) -> dict:
+    """Compute the actual data window covered by the app list.
+
+    The "requested" date range (``date_range`` in the profile dict) is what
+    the caller asked for — typically a 5-year window ending today. The
+    **effective** range is what the data *actually* covers once the API
+    responds: the earliest and latest filing dates in the returned apps.
+
+    For a new examiner whose earliest assignment is only 2 years back, the
+    effective range is narrower than the requested range. Displaying the
+    requested range in the UI would mislead the user into thinking they
+    have 5 years of data when they have 2. The dashboard shows the
+    effective range to avoid that.
+
+    Returns a dict with:
+        ``from``, ``to``: ISO-date strings (earliest and latest filingDate)
+        ``span_days``: total span in days
+        ``span_years``: span as a float (years, with one-decimal precision)
+        ``span_months_only``: whole-month span for short ranges (<1 year)
+        ``span_description``: human-readable, e.g. "~3 years" or "~8 months"
+        ``pretty_from``, ``pretty_to``: short-format labels like "Jun 2022"
+
+    If the app list is empty, returns a dict with all fields set to ``None``.
+    """
+    from datetime import datetime as _dt
+
+    dates = [a.get("filing_date", "") for a in apps if a.get("filing_date")]
+    if not dates:
+        return {
+            "from": None, "to": None,
+            "span_days": None, "span_years": None, "span_months_only": None,
+            "span_description": None,
+            "pretty_from": None, "pretty_to": None,
+        }
+
+    from_date = min(dates)
+    to_date = max(dates)
+
+    try:
+        f = _dt.fromisoformat(from_date)
+        t = _dt.fromisoformat(to_date)
+    except (ValueError, TypeError):
+        return {
+            "from": from_date, "to": to_date,
+            "span_days": None, "span_years": None, "span_months_only": None,
+            "span_description": None,
+            "pretty_from": from_date, "pretty_to": to_date,
+        }
+
+    span_days = max((t - f).days, 0)
+    span_years = round(span_days / 365.25, 1)
+    span_months_only = round(span_days / 30.44)
+
+    if span_years >= 1.0:
+        span_description = f"~{span_years:g} years"
+    elif span_months_only >= 1:
+        span_description = f"~{span_months_only} months"
+    else:
+        span_description = "less than 1 month"
+
+    _months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+               "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    pretty_from = f"{_months[f.month - 1]} {f.year}"
+    pretty_to = f"{_months[t.month - 1]} {t.year}"
+
+    return {
+        "from": from_date,
+        "to": to_date,
+        "span_days": span_days,
+        "span_years": span_years,
+        "span_months_only": span_months_only,
+        "span_description": span_description,
+        "pretty_from": pretty_from,
+        "pretty_to": pretty_to,
+    }
+
+
 def status_bucket(status: str) -> str:
     """Classify a raw ODP status string into a coarse bucket.
 
@@ -231,6 +308,12 @@ def profile_examiner(
     # Derive a simple status breakdown (coarse buckets for the thin slice)
     status_buckets = Counter(a["status_bucket"] for a in all_apps)
 
+    # Compute the EFFECTIVE data window from the filing dates in the docket.
+    # This is the range the data actually covers, which can be narrower than
+    # the requested window (e.g., a newer examiner whose earliest assignment
+    # is only 2–3 years back, even though `years=5` was requested).
+    effective_range = _compute_effective_range(all_apps)
+
     canonical_source_call = (
         f'search_patents(q="applicationMetaData.examinerNameText:{examiner}"'
         f", art_unit={art_unit}"
@@ -244,9 +327,11 @@ def profile_examiner(
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "cache_key": None,  # set by cache.save()
         "date_range": {
+            # What the caller asked for — the 5-year window ending today
             "from": start_date,
             "to": end_date,
         },
+        "effective_date_range": effective_range,  # What the data actually covers
         "apps": all_apps,
         "metrics": {
             "sample_size": _provenance(
