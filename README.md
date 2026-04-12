@@ -8,27 +8,31 @@ The skill builds a comprehensive, data-driven profile of any USPTO patent examin
 
 The dashboard is the primary deliverable — a self-contained HTML file that works offline and can be emailed or archived with the case record.
 
-![Header with examiner identity, confidence assessment, and strategic recommendations](assets/dashboard-01-header.png)
+![Header with examiner identity, confidence assessment, and four Action Kit cards](assets/dashboard-01-header-and-action-kits.png)
 
-The header identifies the examiner, art unit, and docket size at a glance. A color-coded confidence assessment flags data quality issues (thin sample, high abandonment, stale data) as a bulleted list. Below that, four Action Kit cards deliver specific, data-backed recommendations for response strategy, interview value, appeal/RCE decisions, and what to expect from a first encounter.
+The header identifies the examiner, art unit, docket size, and coverage window at a glance. A color-coded confidence assessment flags data quality issues (thin sample, high abandonment, stale data) as a bulleted list. Below that, four Action Kit cards deliver specific, data-backed recommendations for response strategy, interview value, appeal/RCE decisions, and what to expect from a first encounter — each tagged with a high/medium/low confidence badge so the attorney can see how strong each signal is.
 
-![Appeal/RCE strategy, expectations for first encounter, status breakdown, and PTAB appeal posture](assets/dashboard-02-strategy.png)
+![Status breakdown, PTAB appeal posture, disposition stats, rejection fingerprint, and filing trend](assets/dashboard-02-stats-and-charts.png)
 
-Strategic guidance continues with appeal/RCE analysis and first-encounter expectations. The status breakdown donut shows the outcome distribution across the examiner's docket (allowed, pending, abandoned). The appeal posture card surfaces PTAB reversal rate, decided outcomes, and grounds — with a small-sample caveat when fewer than 10 appeals have been decided.
+The status breakdown donut shows the outcome distribution across the examiner's docket (allowed, pending, abandoned). The PTAB appeal posture card surfaces reversal rate, decided outcomes, and grounds — with a small-sample caveat when fewer than 10 appeals have been decided. Disposition stats show the allowance rate, abandonment rate, and first-action allowance rate as large hero numbers, alongside an actions-to-allowance histogram. The rejection fingerprint breaks down the examiner's statutory basis usage (§101, §102, §103, §112, DP) as a horizontal bar chart with office action and multi-basis stacking rate as hero stats. Every chart element is clickable — clicking a bar opens a drill-down panel showing the underlying applications.
 
-![Disposition stats with allowance histogram, rejection fingerprint by statutory basis, and filing trend](assets/dashboard-03-charts.png)
+![Twin cases — CPC-matched applications from this examiner's docket with outcomes and winning patterns](assets/dashboard-03-twin-cases.png)
 
-Disposition stats show the allowance rate, abandonment rate, and first-action allowance rate as large hero numbers. The actions-to-allowance histogram shows how many office actions it typically takes before this examiner allows — displayed as a distribution, not an average. The rejection fingerprint breaks down the examiner's statutory basis usage (§101, §102, §103, §112, DP) as a horizontal bar chart. Every chart element is clickable — clicking a bar opens a drill-down panel showing the underlying applications.
+When a CPC classification is provided, the dashboard finds "twin cases" — applications in this examiner's docket that share the same technology classification as the attorney's case. Each twin shows its outcome, number of office actions, and the winning pattern that led to allowance (if applicable). The recommended approach is surfaced based on what actually worked across the twin cohort. Application numbers link directly to USPTO Patent Center for verification.
 
-![Twin cases — CPC-matched applications from this examiner's docket with outcomes and winning patterns](assets/dashboard-04-twin-cases.png)
+![How applicants overcame each rejection basis, broken down by §101/§102/§103/§112 with per-case detail](assets/dashboard-04-overcoming-breakdown.png)
 
-When a CPC classification is provided, the dashboard finds "twin cases" — applications in this examiner's docket that share the same technology classification as the attorney's case. Each twin shows its outcome, number of office actions, and the winning pattern that led to allowance (if applicable). Application numbers link directly to USPTO Patent Center for verification.
+For each allowed case, the tool examines the file wrapper documents between the last rejecting office action and the notice of allowance to identify what the applicant did to overcome each rejection basis. Per-basis cards show the breakdown — how many cases used amendments, after-final amendments, or interviews — with a "Claims changed" percentage. A per-case detail table lists every allowed case, its path to allowance (amendment, after-final amendment, etc.), and the rejection bases that were overcome.
 
-![Recent applications with Patent Center links, and data methodology with source documentation](assets/dashboard-05-methodology.png)
+![The actual §101-overcoming claim amendment shown as the filed PDF page with redlined claim text](assets/dashboard-05-verbatim-amendment.png)
 
-The recent applications table lists the most recent cases in the docket with clickable links to Patent Center. The data methodology section at the bottom documents every data source, its coverage window, and known limitations — including an explicit note that the tool does not provide legal advice.
+The V2 verbatim layer identifies the **specific amendment that caused the examiner to withdraw §101** — not the final response to allowance, the exact response that overcame eligibility — by tracking the per-OA rejection timeline. For each §101-overcoming case, the actual PDF pages of the filed claims (with redlines and insertions) are embedded directly in the dashboard. The attorney sees the real document as filed, not a summary or OCR'd text.
 
-> *Screenshots from a V1 profile of examiner LABOGIN, DORETHEA L (AU 3624). Update these after V2.*
+![§101 amendment pattern — OCR'd independent claim 1 text from each successful case, for pattern comparison](assets/dashboard-06-101-pattern.png)
+
+For each §101-overcoming case, claim 1 is OCR'd and presented as structured text alongside the other successful cases. Reading across them side-by-side reveals the structural pattern — what type of limitation this examiner accepts as satisfying subject-matter eligibility. When the skill is invoked through Claude, the dashboard also includes Claude's synthesized analysis of the pattern and a specific amendment suggestion tailored to the attorney's own claim language.
+
+> *Screenshots from a V2 profile of examiner LABOGIN, DORETHEA L (AU 3624).*
 
 ## Status
 
