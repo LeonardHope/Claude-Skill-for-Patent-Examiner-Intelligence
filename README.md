@@ -32,7 +32,7 @@ The recent applications table lists the most recent cases in the docket with cli
 
 ## Status
 
-**V1 complete.** All modules built, tested against live USPTO data, and producing full interactive dashboards. See the [module list](#whats-in-the-profile) below.
+**V1 + V2 complete.** All modules built, tested against live USPTO data, and producing full interactive dashboards with verbatim §101-overcoming amendments. See the [module list](#whats-in-the-profile) below.
 
 ## The problem it solves
 
@@ -51,7 +51,8 @@ This tool does the assembly automatically and goes further: it shows how many of
 | **§6 Twin Cases** | CPC-matched cases in the docket with outcomes, OA counts, and winning patterns — shows how similar cases fared |
 | **§7 Confidence** | Overall confidence level (high/medium/low), red flags (thin sample, new examiner, high abandonment, missing data, stale data) |
 | **Winning Patterns** | What applicants did to get allowed — amendment, interview, RCE, after-final, argument-only, first-action allowance. Broken down by rejection basis: "for cases where §101 was asserted, what pattern preceded allowance?" |
-| **Verbatim Amendments (V2)** | The actual claim amendments that overcame each rejection basis, shown as embedded PDF page images. Tracks the per-OA timeline to find the exact response that caused the examiner to withdraw §101, §103, etc. |
+| **§101 Overcoming Amendments (V2)** | The actual claim amendments that overcame the examiner's §101 rejections, shown as embedded PDF page images. Tracks the per-OA rejection timeline to find the exact response that caused the examiner to withdraw §101 — not the final response, the specific one that overcame eligibility. |
+| **§101 Amendment Pattern (V2)** | OCR'd independent claim 1 text from each §101-overcoming case, presented side-by-side so the attorney can identify the structural pattern across successful amendments. When invoked through Claude, includes Claude's synthesis of the pattern and specific amendment suggestions. |
 | **Action Kits** | Data-driven recommendations for Response Strategy, Interview Value, Appeal/RCE Strategy, and What to Expect |
 
 Every metric is wrapped in a **reasoning-trace provenance struct** (`{value, source_apps, source_calls, threshold, what_would_change_it}`) so the dashboard's "Why" buttons have real data to surface.
