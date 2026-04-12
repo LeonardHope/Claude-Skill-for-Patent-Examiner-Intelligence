@@ -934,9 +934,9 @@
     {% if profile.verbatim_plays and profile.verbatim_plays.successful_extractions > 0 %}
     {% set vp = profile.verbatim_plays %}
     <div class="card full-width">
-      <h2>Claim Amendments That Overcame Rejections ({{ vp.successful_extractions }} cases)</h2>
+      <h2>How Applicants Overcame §101 With This Examiner</h2>
       <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
-        For each allowed case, this section shows the <strong>specific claim amendment that caused the examiner to withdraw each rejection basis</strong>. The amendment shown is the one filed right before the OA that dropped the basis — not necessarily the final response before allowance. Grouped by the rejection type that was overcome. The pages below are images of the actual claims as filed.
+        §101 (subject matter eligibility) rejections are the hardest to overcome because the examiner's threshold for what satisfies "practical application" or "significantly more" varies by examiner — unlike §102/§103 which depend on case-specific prior art. Below are the <strong>actual claim amendments that caused this examiner to withdraw §101</strong>, from cases that successfully overcame the rejection. The amendment shown is the one filed right before the OA that dropped §101. Pages are images of the claims as filed.
       </div>
 
       {% for basis, basis_plays in vp.plays_by_basis.value.items() %}
