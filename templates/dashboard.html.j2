@@ -300,6 +300,68 @@
       border: 1px solid var(--border);
     }
 
+    /* Confidence banner */
+    .confidence-banner {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 24px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .confidence-banner.high { background: var(--allowed-bg); border-left: 4px solid var(--allowed); }
+    .confidence-banner.medium { background: var(--pending-bg); border-left: 4px solid var(--pending); }
+    .confidence-banner.low { background: var(--abandoned-bg); border-left: 4px solid var(--abandoned); }
+    .confidence-banner .level {
+      font-weight: 800;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+    .confidence-banner.high .level { color: var(--allowed); }
+    .confidence-banner.medium .level { color: var(--pending); }
+    .confidence-banner.low .level { color: var(--abandoned); }
+    .confidence-banner .flags { color: var(--text-muted); }
+    .confidence-banner .flags strong { color: var(--text); }
+
+    /* Download buttons */
+    .download-bar {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-bottom: 24px;
+    }
+    .download-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .download-btn:hover { background: var(--bg); border-color: var(--accent); color: var(--accent); }
+
+    /* Print styles */
+    @media print {
+      body { padding: 0; background: #fff; }
+      .download-bar { display: none; }
+      .confidence-banner { break-inside: avoid; }
+      .card { break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }
+      .header { box-shadow: none; }
+      details { display: block; }
+      details[open] .reasoning { display: block; }
+      .chart { page-break-inside: avoid; }
+    }
+
     /* Footer */
     .footer {
       margin-top: 48px;
@@ -321,6 +383,14 @@
 </head>
 <body>
   <div class="container">
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Download bar                                                #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="download-bar">
+      <button class="download-btn" onclick="downloadHTML()">&#11015; Download HTML</button>
+      <button class="download-btn" onclick="window.print()">&#128424; Print / PDF</button>
+    </div>
 
     {# ──────────────────────────────────────────────────────────── #}
     {#  Header strip: examiner identity + hero metrics              #}
@@ -357,6 +427,24 @@
         </div>
       </div>
     </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  §7 Confidence banner — red flags and data quality           #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.confidence %}
+    {% set conf = profile.confidence %}
+    <div class="confidence-banner {{ conf.overall.value }}">
+      <div class="level">{{ conf.overall.value }} confidence</div>
+      <div class="flags">
+        {{ conf.sample_size_assessment }}
+        {% if conf.red_flags %}
+          {% for flag in conf.red_flags %}
+            &nbsp;·&nbsp; <strong>{{ flag.label }}:</strong> {{ flag.description }}
+          {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
 
     {# ──────────────────────────────────────────────────────────── #}
     {#  Charts grid: status breakdown + filings by year             #}
@@ -841,6 +929,23 @@
       statusChart.resize();
       filingsChart.resize();
     });
+
+    // ── Download as self-contained HTML ─────────────────────────
+    function downloadHTML() {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const examiner = profileData.examiner.replace(/[^a-zA-Z0-9]/g, '_');
+      const au = profileData.art_unit;
+      const date = profileData.generated_at.slice(0, 10);
+      a.href = url;
+      a.download = `${examiner}_AU${au}_${date}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
   </script>
 </body>
 </html>

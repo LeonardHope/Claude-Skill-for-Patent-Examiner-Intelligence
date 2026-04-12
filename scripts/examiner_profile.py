@@ -30,6 +30,7 @@ from scripts.appeal_posture import fetch_appeal_posture
 from scripts.rejection_fingerprint import fetch_rejection_fingerprint
 from scripts.citation_fingerprint import fetch_citation_fingerprint
 from scripts.disposition_stats import compute_disposition_stats
+from scripts.confidence import compute_confidence
 
 
 # ── Provenance helpers ────────────────────────────────────────────────
@@ -415,6 +416,10 @@ def profile_examiner(
     # §4 Disposition Stats — computed from the assembled profile dict
     # (reads apps + rejection_fingerprint, no new API calls).
     profile["disposition_stats"] = compute_disposition_stats(profile)
+
+    # §7 Confidence & Data Quality — red flags and overall confidence
+    # assessment. Computed last since it reads from all other modules.
+    profile["confidence"] = compute_confidence(profile)
 
     # Save to cache (best-effort)
     try:
