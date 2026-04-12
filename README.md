@@ -1,6 +1,6 @@
 # Patent Examiner Intelligence
 
-Patent Examiner Intelligence is a [Claude skill](https://docs.anthropic.com/en/docs/claude-code) — an AI-powered tool that a patent attorney invokes through natural conversation with Claude. The attorney asks Claude to profile an examiner, and the skill handles the rest: fetching data from the USPTO's public APIs, computing the analysis, and producing an interactive HTML dashboard that can be opened in any browser, emailed to a colleague, or archived with the case file.
+Patent Examiner Intelligence is a Claude skill — an AI-powered tool that a patent attorney invokes through natural conversation with Claude. The attorney asks Claude to profile an examiner, and the skill handles the rest: fetching data from the USPTO's public APIs, computing the analysis, and producing an interactive HTML dashboard that can be opened in any browser, emailed to a colleague, or archived with the case file.
 
 The skill builds a comprehensive, data-driven profile of any USPTO patent examiner using their publicly available examination history. It surfaces the patterns that matter for prosecution strategy — rejection tendencies, citation behavior, allowance rates, appeal outcomes, and what actually worked to get cases allowed — and delivers them with full provenance so every number can be verified.
 
