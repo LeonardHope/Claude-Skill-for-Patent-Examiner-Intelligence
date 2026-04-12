@@ -1,6 +1,6 @@
 ---
 name: patent-examiner-intelligence
-description: Build deep, opinionated profiles of USPTO patent examiners from their public examination history. Use when the user asks to profile an examiner, analyze an examiner, prepare for an examiner interview, draft a response against a specific examiner, decide on appeal-vs-RCE-vs-continuation with a specific examiner, or understand an examiner who has just been assigned. Produces a Markdown chat headline plus a standalone interactive HTML dashboard written to disk.
+description: Build deep, evidence-grounded profiles of USPTO patent examiners from their public examination history. Use when the user asks to profile an examiner, analyze an examiner, prepare for an examiner interview, draft a response against a specific examiner, decide on appeal-vs-RCE-vs-continuation with a specific examiner, or understand an examiner who has just been assigned. Produces a Markdown chat headline plus a standalone interactive HTML dashboard written to disk.
 ---
 
 # Patent Examiner Intelligence
@@ -199,7 +199,7 @@ not yet wired up" and offer the thin-slice profile instead.
   red flags, SPE shadow detection, workload estimate
 - **Action Kits** — Interview / Response / Strategic / Expectations
   tactical playbooks
-- **Short Version** — the three-paragraph opinionated summary at the top
+- **Short Version** — the three-paragraph prescriptive summary at the top
 
 ## Future prompt templates (placeholders)
 

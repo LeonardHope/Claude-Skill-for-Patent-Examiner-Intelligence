@@ -10,7 +10,7 @@
 
 **This tool's job is to give the attorney decision-grade information based on verifiable data about an examiner's examination history — nothing else.** Any feature gets measured against that scope: does it draw from the examiner's verifiable examination record, and does it produce something an attorney can actually act on? If not, it belongs in a different skill.
 
-A standalone Claude skill that generates a deep, opinionated profile of a USPTO patent examiner — tailored to the attorney's specific application when claims are available — to support response drafting, interview preparation, and appeal/RCE decisions.
+A standalone Claude skill that generates a deep, evidence-grounded profile of a USPTO patent examiner — tailored to the attorney's specific application when claims are available — to support response drafting, interview preparation, and appeal/RCE decisions.
 
 Unlike generic "examiner analytics" tools that present dashboards of numbers, this skill pushes for Layer 3 (predictive) and Layer 4 (prescriptive) insights: not just *"what this examiner has done"* but *"what she will likely do on your case"* and *"what you should actually do about it."*
 
@@ -23,7 +23,7 @@ The user talks to Claude in natural language. Claude reads this skill, chains th
 Patent attorneys who:
 - Handle US prosecution and want sharper insight into assigned examiners
 - Have existing prosecution workflows and want AI augmentation, not replacement
-- Prefer opinionated recommendations over raw data dumps
+- Prefer decisive, evidence-backed recommendations over raw data dumps
 - May have clients who don't publish (nonpub-request cases)
 
 ---
@@ -321,7 +321,7 @@ All six original open questions were resolved in conversation:
 
 2. **PTAB appeal posture included in V1.** `search_appeal_decisions` supports examiner filter directly — one extra API call per profile run, essentially free. Small-sample caveats rendered inline rather than suppressing the section.
 
-3. **Opinionated Short Version at top of output.** The skill leads with a three-paragraph prescriptive summary and defers drill-downs. Raw-stats-first was rejected as building the thing that already exists.
+3. **Prescriptive Short Version at top of output.** The skill leads with a three-paragraph fact-grounded summary and defers drill-downs. Raw-stats-first was rejected as building the thing that already exists.
 
 4. **Insights added to the V1 taxonomy:**
    - **AFCP 2.0 / post-final behavior** → §4
@@ -351,7 +351,7 @@ Layer 4 (prescriptive) content lives in a distinct architectural layer called **
 
 The same logical structure renders in both output artifacts (chat Markdown headline and HTML dashboard), with different fidelity:
 
-1. **Short Version** — opinionated three-paragraph summary with key decisions bolded. Identical in chat and dashboard.
+1. **Short Version** — prescriptive three-paragraph summary with key decisions bolded, grounded in the data surfaced in the drill-downs and dashboard panels below. Identical in chat and dashboard.
 2. **Action Kit(s)** — rendered conditionally based on invocation context (one or more). In chat: a compact text rendering of the active kit's calls. In dashboard: rich Action Kit cards with Why buttons and full reasoning-trace surfacing (see Dashboard Design section, Row 3).
 3. **Profile body drill-downs** — §1–§7, for attorneys who want to verify. In chat: not rendered (link to dashboard instead). In dashboard: interactive panels in Rows 2 and 4 with click-to-cross-filter behavior.
 

@@ -2,7 +2,7 @@
 
 *A Claude skill for patent attorneys.*
 
-Produces deep, opinionated profiles of USPTO patent examiners — tailored to a specific application when claims are available — to support response drafting, interview preparation, and appeal/RCE decisions.
+Produces deep, evidence-grounded profiles of USPTO patent examiners — tailored to a specific application when claims are available — to support response drafting, interview preparation, and appeal/RCE decisions.
 
 ## Status
 
@@ -25,7 +25,7 @@ This skill answers those questions by mining the examiner's full prosecution rec
 
 ## Who it's for
 
-Patent attorneys handling US prosecution who want sharper insight into their assigned examiners — practitioners who already have working drafting habits and want AI augmentation rather than replacement, who prefer opinionated recommendations over raw data dumps, and who often handle pre-publication or non-publication cases.
+Patent attorneys handling US prosecution who want sharper insight into their assigned examiners — practitioners who already have working drafting habits and want AI augmentation rather than replacement, who prefer decisive, evidence-backed recommendations over raw data dumps, and who often handle pre-publication or non-publication cases.
 
 ## When to use it
 
