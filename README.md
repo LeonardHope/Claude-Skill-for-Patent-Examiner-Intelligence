@@ -6,7 +6,7 @@ Every insight is backed by verifiable data from the USPTO's public APIs, with fu
 
 ## Status
 
-**V1 in active development.** The core profile pipeline is operational and tested against live USPTO data. See the [current module status](#whats-in-the-profile-today) below.
+**V1 complete.** All modules built, tested against live USPTO data, and producing full interactive dashboards. See the [module list](#whats-in-the-profile) below.
 
 ## The problem it solves
 
@@ -14,18 +14,19 @@ Before drafting a response or walking into an examiner interview, an attorney ne
 
 This tool does the assembly automatically and goes further: it classifies which references the examiner has never been overcome on, which ones have never blocked an allowance, how many office actions it typically takes to get to allowance, and whether the examiner's PTAB appeal record suggests an appeal is worth pursuing. Every number links back to the underlying cases so the attorney can verify any claim the tool makes.
 
-## What's in the profile today
+## What's in the profile
 
-| Module | Status | What it computes |
-|---|---|---|
-| **§1 Rejection Fingerprint** | Built | Statutory basis distribution (§101/§102/§103/§112/DP), multi-basis stacking rate, first-action basis distribution, rejection trend by year |
-| **§2 Citation Fingerprint** | Built | Top-cited references ranked by frequency, kryptonite refs (never overcome), paper tigers (never blocked allowance), patent vs. NPL ratio |
-| **§4 Disposition Stats** | Built | Allowance rate, abandonment rate, first-action allowance rate, actions-to-allowance histogram (OA count distribution for allowed apps) |
-| **§5 Appeal Posture** | Built | PTAB appeal outcomes, reversal rate, grounds distribution, appeal rate, small-sample caveat |
-| **§3 Tells** | Planned | Phrases preceding allowance vs. final rejection (Claude extracts in conversation) |
-| **§6 Twin Cases** | Planned | Structurally-closest cases with outcomes and amendment paths |
-| **§7 Confidence** | Planned | Per-insight confidence tiers, red flags, SPE shadow, workload |
-| **Action Kits** | Planned | Interview / Response / Strategic / Expectations tactical playbooks |
+| Module | What it computes |
+|---|---|
+| **§1 Rejection Fingerprint** | Statutory basis distribution (§101/§102/§103/§112/DP), multi-basis stacking rate, first-action basis distribution, rejection trend by year |
+| **§2 Citation Fingerprint** | Top-cited references, kryptonite refs (never overcome), paper tigers (never blocked allowance), patent vs. NPL ratio |
+| **§3 Tells** | Phrases preceding allowance vs. final rejection (Claude extracts in conversation via SKILL.md prompts) |
+| **§4 Disposition Stats** | Allowance rate, abandonment rate, first-action allowance rate, actions-to-allowance histogram |
+| **§5 Appeal Posture** | PTAB appeal outcomes, reversal rate, grounds distribution, appeal rate, small-sample caveat |
+| **§6 Twin Cases** | CPC-matched cases in the docket with outcomes, OA counts, and winning patterns — shows how similar cases fared |
+| **§7 Confidence** | Overall confidence level (high/medium/low), red flags (thin sample, new examiner, high abandonment, missing data, stale data) |
+| **Winning Patterns** | What applicants did to get allowed — amendment, interview, RCE, after-final, argument-only, first-action allowance |
+| **Action Kits** | Data-driven recommendations for Response Strategy, Interview Value, Appeal/RCE Strategy, and What to Expect |
 
 Every metric is wrapped in a **reasoning-trace provenance struct** (`{value, source_apps, source_calls, threshold, what_would_change_it}`) so the dashboard's "Why" buttons have real data to surface.
 
@@ -90,25 +91,19 @@ The setup wizard will:
 
 ## Roadmap
 
-### V1 — What's built
+### V1 — Complete
+All modules built and operational:
 - Context resolution (app number → examiner + AU auto-pull, with fallback)
-- §1 Rejection Fingerprint (per-app DSAPI iteration, statutory basis distribution)
-- §2 Citation Fingerprint (top refs, kryptonite/paper tiger classification)
-- §4 Disposition Stats (allowance/abandonment rates, first-action rate, OA histogram)
-- §5 Appeal Posture (PTAB decisions joined to docket by app number)
-- Standalone HTML dashboard with ECharts visualizations and reasoning-trace "Why" buttons
+- §1–§7 insight modules (rejection fingerprint, citation fingerprint, tells, disposition stats, appeal posture, twin cases, confidence)
+- Winning patterns analysis (what worked to get allowed)
+- Data-driven Action Kits (Response / Interview / Strategic / Expectations)
+- Standalone HTML dashboard with ECharts, chart drill-down, reasoning-trace "Why" buttons, download (HTML + PDF), and data methodology section
+- Markdown chat headline renderer for in-conversation output
 - Per-examiner JSON caching (30-day freshness)
-- `SKILL.md` routing brain for Claude invocation
-
-### V1 — What's coming
-- §3 Tells extraction (Claude-in-conversation, guided by SKILL.md prompts)
-- §6 Twin-case matching (structural claim comparison when claims are provided)
-- §7 Confidence & Data Quality (red flags, SPE shadow, workload)
-- Action Kits (Interview / Response / Strategic / Expectations tactical playbooks)
-- `format_profile.py` (Markdown chat headline renderer)
+- SKILL.md routing brain with prompt templates for Claude-in-conversation tasks
 
 ### V2 — Verbatim language layer
-Adds PDF extraction of interview summaries and successful applicant responses to attach the *exact phrasings* that worked. V1 tells you *what* worked; V2 supplies *the words to use*.
+Adds PDF extraction of interview summaries and successful applicant responses to attach the *exact phrasings* that worked. V1 tells the attorney *what* worked; V2 supplies *the words to use*.
 
 ## Data sources and caveats
 
