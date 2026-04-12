@@ -1,0 +1,280 @@
+"""profile_examiner — the data-layer orchestrator.
+
+Fetches an examiner's docket from the USPTO ODP API, paginates through all
+matching applications in the specified years window + art unit, and returns
+a structured ``profile_dict`` with provenance.
+
+For the V1 thin slice, this only returns the raw docket — a list of apps
+with metadata, plus sample_size and status breakdown wrapped in provenance
+structs. Deeper analysis (rejection fingerprint, citation fingerprint,
+disposition histogram, Action Kits, tells extraction) is layered on top in
+later commits.
+
+The dashboard renderer and the Markdown headline renderer both consume the
+same profile_dict. Claude in conversation does the qualitative synthesis
+(Short Version, Action Kit content, tells extraction) by reading the dict's
+raw material — no LLM calls from Python.
+"""
+
+from __future__ import annotations
+
+import time
+from collections import Counter
+from datetime import datetime, timezone, timedelta
+from typing import Optional
+
+from scripts.uspto.patent_search import search_patents
+
+from scripts import cache
+
+
+# ── Provenance helpers ────────────────────────────────────────────────
+
+def _provenance(value, source_apps, source_calls, threshold, what_would_change_it):
+    """Wrap a metric value with its reasoning-trace provenance struct.
+
+    Every metric in the profile_dict is wrapped in this shape so the
+    dashboard's "Why" buttons have real data to surface. The keys match
+    DESIGN.md's "Reasoning trace as a first-class principle" section.
+    """
+    return {
+        "value": value,
+        "source_apps": source_apps,
+        "source_calls": source_calls,
+        "threshold": threshold,
+        "what_would_change_it": what_would_change_it,
+    }
+
+
+# ── Data extraction helpers ───────────────────────────────────────────
+
+def _extract_app(app: dict) -> dict:
+    """Flatten the ODP app response into the dict shape the profile stores."""
+    meta = app.get("applicationMetaData", {})
+    return {
+        "application_number": app.get("applicationNumberText", ""),
+        "title": meta.get("inventionTitle", ""),
+        "status": meta.get("applicationStatusDescriptionText", ""),
+        "filing_date": meta.get("filingDate", ""),
+        "grant_date": meta.get("grantDate", ""),
+        "patent_number": meta.get("patentNumber", ""),
+        "examiner": (meta.get("examinerNameText") or "").strip(),
+        "art_unit": meta.get("groupArtUnitNumber", ""),
+        "cpc": sorted({str(c) for c in meta.get("cpcClassificationBag", []) if c}),
+    }
+
+
+def _status_bucket(status: str) -> str:
+    """Classify a raw ODP status string into a coarse bucket.
+
+    Buckets: 'allowed', 'pending', 'abandoned', 'other'.
+    This is a thin first-pass categorization, not a full disposition
+    analysis (which comes later in disposition_stats.py).
+    """
+    s = (status or "").lower()
+    if "patented" in s or "issue" in s or "allowed" in s:
+        return "allowed"
+    if "abandoned" in s or "expired" in s:
+        return "abandoned"
+    if "docketed" in s or "office action" in s or "response" in s or "exam" in s or "pending" in s:
+        return "pending"
+    return "other"
+
+
+# ── Main orchestrator ─────────────────────────────────────────────────
+
+def profile_examiner(
+    examiner: str,
+    art_unit: str,
+    years: int = 5,
+    claims: Optional[str] = None,
+    cpc: Optional[str] = None,
+    use_cache: bool = True,
+    page_size: int = 100,
+    max_apps: int = 1000,
+) -> dict:
+    """Build a profile dict for a USPTO examiner in a given art unit.
+
+    Args:
+        examiner: Examiner name as it appears in ODP's
+            ``applicationMetaData.examinerNameText`` (typically "Last, First").
+        art_unit: Art unit number, e.g. "2144".
+        years: Years of history to include (default 5).
+        claims: Optional independent claim text for twin-case matching
+            (not used in the thin slice).
+        cpc: Optional CPC subclass filter (not used in the thin slice).
+        use_cache: If True, return a cached profile if one exists and is
+            less than 30 days old.
+        page_size: Results per paginated API request.
+        max_apps: Safety cap to prevent unbounded loops on very prolific
+            examiners. Defaults to 1000, which covers any reasonable
+            examiner's 5-year docket.
+
+    Returns:
+        A profile dict with the shape:
+        {
+            "examiner": str,
+            "art_unit": str,
+            "years": int,
+            "generated_at": str,  # ISO-8601 UTC
+            "cache_key": str | None,
+            "apps": list of dicts,
+            "metrics": dict of provenance-wrapped metrics,
+            "_meta": dict with api_calls, total_duration_seconds, etc.
+        }
+    """
+    # Check cache first
+    if use_cache:
+        cached = cache.load(examiner, art_unit, years)
+        if cached is not None:
+            cached.setdefault("_meta", {})["from_cache"] = True
+            return cached
+
+    start_time = time.time()
+    api_calls: list[dict] = []
+
+    # Build the date range filter
+    now = datetime.now(timezone.utc)
+    end_date = now.strftime("%Y-%m-%d")
+    start_date = (now - timedelta(days=365 * years)).strftime("%Y-%m-%d")
+
+    # Query: examiner name (exact match via field-scoped query) + art unit filter + date range
+    q = f'applicationMetaData.examinerNameText:"{examiner}"'
+    filters = [
+        {
+            "name": "applicationMetaData.groupArtUnitNumber",
+            "value": [str(art_unit)],
+        }
+    ]
+    range_filters = [
+        {
+            "field": "applicationMetaData.filingDate",
+            "valueFrom": start_date,
+            "valueTo": end_date,
+        }
+    ]
+
+    # Paginate through all results
+    all_apps: list[dict] = []
+    offset = 0
+    total_in_api: Optional[int] = None
+
+    while True:
+        call_start = time.time()
+        call_label = (
+            f"search_patents(examiner={examiner!r}, au={art_unit}, "
+            f"filingDate=[{start_date}..{end_date}], offset={offset})"
+        )
+        try:
+            resp = search_patents(
+                q=q,
+                filters=filters,
+                range_filters=range_filters,
+                limit=page_size,
+                offset=offset,
+            )
+        except Exception as e:
+            api_calls.append({
+                "call": call_label,
+                "duration_s": round(time.time() - call_start, 3),
+                "error": str(e),
+            })
+            # Partial result is still useful — return what we have
+            break
+
+        batch = resp.get("patentFileWrapperDataBag", []) if isinstance(resp, dict) else []
+        api_calls.append({
+            "call": call_label,
+            "duration_s": round(time.time() - call_start, 3),
+            "returned": len(batch),
+        })
+
+        if total_in_api is None and isinstance(resp, dict):
+            total_in_api = resp.get("count", 0)
+
+        if not batch:
+            break
+
+        for app in batch:
+            all_apps.append(_extract_app(app))
+
+        offset += page_size
+        if total_in_api is not None and offset >= total_in_api:
+            break
+        if offset >= max_apps:
+            break
+
+    # Derive a simple status breakdown (coarse buckets for the thin slice)
+    status_buckets = Counter(_status_bucket(a["status"]) for a in all_apps)
+
+    canonical_source_call = (
+        f'search_patents(q="applicationMetaData.examinerNameText:{examiner}"'
+        f", art_unit={art_unit}"
+        f", filingDate=[{start_date}..{end_date}])"
+    )
+
+    profile = {
+        "examiner": examiner,
+        "art_unit": art_unit,
+        "years": years,
+        "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "cache_key": None,  # set by cache.save()
+        "date_range": {
+            "from": start_date,
+            "to": end_date,
+        },
+        "apps": all_apps,
+        "metrics": {
+            "sample_size": _provenance(
+                value=len(all_apps),
+                source_apps=[a["application_number"] for a in all_apps],
+                source_calls=[canonical_source_call],
+                threshold=(
+                    f"apps where examinerNameText matches '{examiner}' AND "
+                    f"groupArtUnitNumber={art_unit} AND "
+                    f"filingDate in [{start_date}, {end_date}]"
+                ),
+                what_would_change_it=(
+                    "different examiner name spelling, different art unit, "
+                    "different years window, examiner rename events"
+                ),
+            ),
+            "total_in_api": _provenance(
+                value=total_in_api or 0,
+                source_apps=[],
+                source_calls=[canonical_source_call],
+                threshold="count field from the first paginated response",
+                what_would_change_it="API data freshness; pagination completeness",
+            ),
+            "status_breakdown": _provenance(
+                value=dict(status_buckets),
+                source_apps=[a["application_number"] for a in all_apps],
+                source_calls=[canonical_source_call],
+                threshold=(
+                    "coarse bucket classification of applicationStatusDescriptionText "
+                    "into allowed/pending/abandoned/other — thin-slice heuristic, "
+                    "not the full disposition analysis"
+                ),
+                what_would_change_it=(
+                    "status text changes as prosecution progresses; "
+                    "finer bucketing in the full disposition_stats module"
+                ),
+            ),
+        },
+        "_meta": {
+            "api_calls": api_calls,
+            "total_api_calls": len(api_calls),
+            "total_duration_seconds": round(time.time() - start_time, 3),
+            "from_cache": False,
+            "page_size": page_size,
+            "max_apps": max_apps,
+        },
+    }
+
+    # Save to cache (best-effort)
+    try:
+        cache.save(profile)
+    except OSError:
+        pass
+
+    return profile
