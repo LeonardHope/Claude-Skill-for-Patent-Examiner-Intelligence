@@ -256,9 +256,15 @@ def fetch_verbatim_plays(
         #   (a) the LAST OA that had this basis, and
         #   (b) the FIRST OA that DOESN'T have this basis
         #       (or the NOA if the basis persisted through all OAs)
+        # Only track §101 — overcoming §102/§103/§112 is case-specific
+        # (depends on the specific prior art or claim language), so it's
+        # not transferable insight for other cases. §101 is different:
+        # the examiner's threshold for "practical application" or
+        # "significantly more" is examiner-specific and transferable.
         all_bases = set()
         for bases in oa_basis_map.values():
             all_bases |= bases
+        all_bases = all_bases & {"101"}  # §101 only
 
         basis_amendments: dict[str, dict] = {}
         for basis in sorted(all_bases):
