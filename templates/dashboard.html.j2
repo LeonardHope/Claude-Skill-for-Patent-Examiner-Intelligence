@@ -780,7 +780,10 @@
     {% if profile.twin_cases and profile.twin_cases.twins_found > 0 %}
     {% set tc = profile.twin_cases %}
     <div class="card full-width">
-      <h2>Your Case Specifically — {{ tc.twins_found }} Twin Cases (CPC: {{ tc.user_cpc | join(', ') }})</h2>
+      <h2>Your Case Specifically — {{ tc.twins_found }} Twin Cases</h2>
+      <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
+        <strong>What is a twin case?</strong> These are applications in this examiner's docket that share the same technology classification (CPC: {{ tc.user_cpc | join(', ') }}) as your case. Because they're in the same technology area and examined by the same person, their outcomes are the best available predictor of what may happen with your application.
+      </div>
       <table>
         <thead>
           <tr>
@@ -795,7 +798,7 @@
         <tbody>
           {% for twin in tc.twins.value %}
           <tr>
-            <td><code>{{ twin.application_number }}</code></td>
+            <td><a href="https://patentcenter.uspto.gov/applications/{{ twin.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none;"><code>{{ twin.application_number }}</code></a></td>
             <td>{{ (twin.title or '')|truncate(45, true, '…') }}</td>
             <td>{{ twin.filing_date }}</td>
             <td><span class="badge badge-{{ twin.status_bucket }}">{{ twin.status_bucket }}</span></td>
@@ -836,35 +839,58 @@
     {% endif %}
 
     {# ──────────────────────────────────────────────────────────── #}
-    {#  Winning Patterns — what worked to get allowed               #}
+    {#  Winning Patterns — basis-specific + per-case detail         #}
     {# ──────────────────────────────────────────────────────────── #}
     {% if profile.winning_patterns and profile.winning_patterns.total_allowed_analyzed > 0 %}
     {% set wp = profile.winning_patterns %}
     <div class="card full-width">
-      <h2>What Worked — Winning Patterns for Allowed Cases ({{ wp.total_allowed_analyzed }} analyzed)</h2>
-      <div style="display: flex; gap: 32px; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap;">
-        <div>
-          <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--allowed); line-height: 1; font-variant-numeric: tabular-nums;">{{ (wp.interview_rate_in_allowed.value * 100) | round(0) | int }}%</div>
-          <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 6px;">Had Interview<br>Before Allowance</div>
-        </div>
-        <div>
-          <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums;">{{ (wp.claims_change_rate_in_allowed.value * 100) | round(0) | int }}%</div>
-          <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 6px;">Had Claims Change<br>Before Allowance</div>
-        </div>
+      <h2>How Applicants Overcame Rejections ({{ wp.total_allowed_analyzed }} allowed cases analyzed)</h2>
+      <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
+        For each allowed case, the tool examined the file wrapper documents between the last rejecting office action and the Notice of Allowance to identify what the applicant did to get allowed. The breakdown below shows how applicants overcame <strong>each type of rejection</strong> with this specific examiner.
       </div>
+
+      {# Per-basis breakdown — the high-value insight #}
+      {% if wp.basis_breakdown and wp.basis_breakdown.value %}
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 24px;">
+        {% for basis, data in wp.basis_breakdown.value.items() %}
+        <div style="background: var(--bg); border-radius: 12px; padding: 20px;">
+          <div style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">
+            Overcoming §{{ basis }}
+            <span style="font-size: 13px; font-weight: 500; color: var(--text-muted); margin-left: 8px;">{{ data.total }} allowed case{{ 's' if data.total != 1 }} had this rejection</span>
+          </div>
+          <div style="font-size: 14px; line-height: 1.8;">
+            {% for pattern, count in data.pattern_distribution.items() %}
+            <div>
+              <strong>{{ count }}</strong> of {{ data.total }}
+              <span style="color: var(--text-muted);">→</span>
+              {{ pattern }}
+            </div>
+            {% endfor %}
+          </div>
+          <div style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">
+            Interview used: <strong>{{ (data.interview_rate * 100) | round(0) | int }}%</strong> ·
+            Claims changed: <strong>{{ (data.claims_change_rate * 100) | round(0) | int }}%</strong>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {# Per-case detail table #}
+      <h2 style="margin-top: 8px;">Per-Case Detail</h2>
       <table>
         <thead>
           <tr>
             <th>App Number</th>
             <th>Title</th>
-            <th>Winning Move</th>
+            <th>Path to Allowance</th>
             <th>Details</th>
           </tr>
         </thead>
         <tbody>
           {% for p in wp.patterns %}
           <tr>
-            <td><code>{{ p.application_number }}</code></td>
+            <td><a href="https://patentcenter.uspto.gov/applications/{{ p.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none;"><code>{{ p.application_number }}</code></a></td>
             <td>{{ (p.title or '')|truncate(50, true, '…') }}</td>
             <td><span class="badge badge-allowed" style="font-size: 11px;">{{ p.pattern.primary }}</span></td>
             <td style="font-size: 13px; color: var(--text-muted);">
@@ -880,25 +906,21 @@
           {% endfor %}
         </tbody>
       </table>
-      <div style="margin-top: 20px; font-size: 14px; color: var(--text-muted); line-height: 1.6;">
-        <strong>Pattern distribution:</strong>
-        {% for pattern, count in wp.primary_pattern_distribution.value.items() %}
-          {{ pattern }}: <strong>{{ count }}</strong>{% if not loop.last %} &nbsp;·&nbsp; {% endif %}
-        {% endfor %}
-      </div>
       <details>
         <summary>Why this</summary>
         <dl class="reasoning">
           <dt>What this shows</dt>
           <dd>{{ wp.primary_pattern_distribution.threshold }}</dd>
-          <dt>What would change it</dt>
-          <dd>{{ wp.primary_pattern_distribution.what_would_change_it }}</dd>
+          <dt>Basis-specific breakdown</dt>
+          <dd>{{ wp.basis_breakdown.threshold if wp.basis_breakdown else 'Not available — no per-app rejection basis data.' }}</dd>
+          <dt>V2 improvement</dt>
+          <dd>V2 will add the <em>verbatim amendment language</em> that applicants used — not just the type of action (amendment vs interview) but the exact claim language that succeeded. This is especially valuable for §101 where the specific limitations that satisfy "significantly more" or "practical application" vary widely by examiner.</dd>
         </dl>
       </details>
     </div>
     {% elif profile.winning_patterns and profile.winning_patterns.total_allowed_analyzed == 0 %}
     <div class="card full-width">
-      <h2>What Worked — Winning Patterns</h2>
+      <h2>How Applicants Overcame Rejections</h2>
       <div class="appeal-empty">
         <strong>No allowed cases to analyze.</strong><br>
         This examiner has zero allowances in the current docket, so there are no winning patterns to extract.
@@ -928,9 +950,9 @@
             <td>
               <code style="font-size: 12px;">{{ ref.reference[:65] }}{% if ref.reference|length > 65 %}…{% endif %}</code>
               {% if ref.reference in (cf.kryptonite.value | map(attribute='reference') | list) %}
-                <span class="badge badge-abandoned" style="margin-left: 8px;">Kryptonite</span>
+                <span class="badge badge-abandoned" style="margin-left: 8px;">Never Overcome</span>
               {% elif ref.reference in (cf.paper_tigers.value | map(attribute='reference') | list) %}
-                <span class="badge badge-allowed" style="margin-left: 8px;">Paper Tiger</span>
+                <span class="badge badge-allowed" style="margin-left: 8px;">Beatable</span>
               {% endif %}
             </td>
             <td style="font-variant-numeric: tabular-nums; font-weight: 600;">{{ ref.app_count }}</td>
@@ -955,15 +977,15 @@
         </tbody>
       </table>
       {% if cf.kryptonite.value or cf.paper_tigers.value %}
-      <div style="margin-top: 16px; display: flex; gap: 24px; font-size: 13px;">
+      <div style="margin-top: 16px; display: flex; gap: 24px; font-size: 14px; line-height: 1.6;">
         {% if cf.kryptonite.value %}
         <div>
-          <span class="badge badge-abandoned">Kryptonite</span> — cited in {{ cf.kryptonite.value | length }} ref{{ 's' if cf.kryptonite.value | length != 1 }} where every app was abandoned. This examiner's go-to references that applicants never overcame.
+          <span class="badge badge-abandoned">Never Overcome</span> — {{ cf.kryptonite.value | length }} reference{{ 's' if cf.kryptonite.value | length != 1 }} that this examiner cited in 2 or more cases where <strong>every</strong> case was ultimately abandoned. No applicant has successfully overcome {{ 'these references' if cf.kryptonite.value | length != 1 else 'this reference' }} with this examiner.
         </div>
         {% endif %}
         {% if cf.paper_tigers.value %}
         <div>
-          <span class="badge badge-allowed">Paper Tiger</span> — cited in {{ cf.paper_tigers.value | length }} ref{{ 's' if cf.paper_tigers.value | length != 1 }} where every app was allowed. Cited often but never blocked an allowance.
+          <span class="badge badge-allowed">Beatable</span> — {{ cf.paper_tigers.value | length }} reference{{ 's' if cf.paper_tigers.value | length != 1 }} that this examiner cited in 2 or more cases where <strong>every</strong> case was ultimately allowed. {{ 'These references look' if cf.paper_tigers.value | length != 1 else 'This reference looks' }} threatening but {{ 'have' if cf.paper_tigers.value | length != 1 else 'has' }} never actually prevented an allowance.
         </div>
         {% endif %}
       </div>
@@ -973,7 +995,7 @@
         <dl class="reasoning">
           <dt>What this shows</dt>
           <dd>{{ cf.top_references.threshold }}</dd>
-          <dt>Kryptonite threshold</dt>
+          <dt>"Never Overcome" threshold</dt>
           <dd>{{ cf.kryptonite.threshold }}</dd>
           <dt>Paper tiger threshold</dt>
           <dd>{{ cf.paper_tigers.threshold }}</dd>
@@ -999,7 +1021,7 @@
         <tbody>
           {% for app in recent_apps %}
           <tr>
-            <td><code>{{ app.application_number }}</code></td>
+            <td><a href="https://patentcenter.uspto.gov/applications/{{ app.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none;"><code>{{ app.application_number }}</code></a></td>
             <td>{{ (app.title or '')|truncate(70, true, '…') }}</td>
             <td>{{ app.filing_date }}</td>
             <td><span class="badge badge-{{ app.status_bucket }}">{{ app.status_bucket }}</span></td>
@@ -1229,7 +1251,7 @@
         apps.slice(0, 50).forEach(a => {
           const statusClass = {allowed:'badge-allowed',pending:'badge-pending',abandoned:'badge-abandoned'}[a.status_bucket] || 'badge-other';
           html += `<tr>
-            <td><code>${a.application_number}</code></td>
+            <td><a href="https://patentcenter.uspto.gov/applications/${a.application_number}" target="_blank" style="color: var(--accent); text-decoration: none;"><code>${a.application_number}</code></a></td>
             <td>${(a.title||'').slice(0,55)}${(a.title||'').length>55?'…':''}</td>
             <td>${a.filing_date||''}</td>
             <td><span class="badge ${statusClass}">${a.status_bucket||'?'}</span></td>

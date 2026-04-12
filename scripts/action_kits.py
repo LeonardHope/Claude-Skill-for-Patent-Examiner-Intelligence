@@ -71,31 +71,46 @@ def _response_kit(basis, total_rej, multi_rate, wp_dist, wp_total,
                    interview_rate, claims_rate, allow_rate):
     recs = []
 
-    # Primary winning move
-    if wp_dist and wp_total > 0:
-        top = max(wp_dist, key=wp_dist.get)
-        top_count = wp_dist[top]
-        top_pct = top_count / wp_total * 100
-        article = "an" if top[0] in "aeiou" else "a"
-        recs.append({
-            "recommendation": f"Lead with {article} {top}.",
-            "evidence": f"{top_count} of {wp_total} allowed cases ({top_pct:.0f}%) used this approach.",
-            "confidence": "high" if wp_total >= 10 else "medium",
-        })
+    # Basis-specific insights (from the winning patterns breakdown)
+    # This is injected by the caller if available
+    # For now, generate actionable recs from the aggregate data
 
-    # Claims vs argument-only
-    if claims_rate > 0.7:
+    # Claims vs argument-only — this IS useful when the rate is extreme
+    if claims_rate > 0.7 and wp_total > 3:
+        arg_only_count = sum(v for k, v in wp_dist.items() if "argument" in k.lower())
         recs.append({
-            "recommendation": "Amend the claims — argument-only is unlikely to work.",
-            "evidence": f"Claims were changed in {claims_rate:.0%} of allowed cases. This examiner requires substantive claim amendments.",
+            "recommendation": "Claim amendments were required in nearly all allowed cases.",
+            "evidence": (
+                f"Claims were changed in {claims_rate:.0%} of {wp_total} allowed cases. "
+                f"Argument-only responses succeeded in {arg_only_count} of {wp_total} cases. "
+                f"See the 'How Applicants Overcame Rejections' section below for basis-specific detail."
+            ),
             "confidence": "high" if wp_total >= 10 else "medium",
         })
     elif claims_rate < 0.3 and wp_total > 5:
         recs.append({
-            "recommendation": "Argument-only responses have a track record with this examiner.",
-            "evidence": f"Claims were changed in only {claims_rate:.0%} of allowed cases — argument-only responses succeeded in {1-claims_rate:.0%}.",
+            "recommendation": "Argument-only responses have worked with this examiner.",
+            "evidence": (
+                f"Claims were changed in only {claims_rate:.0%} of allowed cases. "
+                f"This examiner has been persuaded by arguments alone in {1-claims_rate:.0%} of cases."
+            ),
             "confidence": "medium",
         })
+
+    # §101 specific guidance if it's the dominant rejection
+    if basis.get("101", 0) > 0 and total_rej > 0:
+        pct_101 = basis["101"] / total_rej * 100
+        if pct_101 > 50:
+            recs.append({
+                "recommendation": f"§101 is this examiner's primary weapon ({pct_101:.0f}% of all rejection records).",
+                "evidence": (
+                    f"Overcoming §101 is likely the critical path to allowance. "
+                    f"Check the basis-specific breakdown in 'How Applicants Overcame Rejections' "
+                    f"for what worked in allowed cases that faced §101. "
+                    f"V2 of this tool will add the exact claim language that satisfied the examiner's §101 analysis."
+                ),
+                "confidence": "high",
+            })
 
     return recs
 
