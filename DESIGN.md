@@ -2,7 +2,7 @@
 
 **Status:** Design phase, pre-build. All design questions resolved. Ready to begin V1 scaffold.
 
-**Last updated:** 2026-04-09
+**Last updated:** 2026-04-12
 
 ---
 
@@ -95,10 +95,18 @@ User says *"profile examiner Sarah Chen in AU 2144"* — no app number, straight
 
 A deep profile requires 150–400 API calls across rate-limited endpoints (ODP and DSAPI both 60/min). First run: 3–17 minutes depending on `years`. Cache keyed by normalized `examiner name + art unit + years window`. Refresh on explicit request or if older than 30 days. Incremental updates by diffing against the cached app list.
 
-### Analysis split: pure Python + LLM-assisted
+### Analysis split: data layer, Claude, rendering layer
 
-- **Pure Python** for deterministic stats (rejection rates, citation frequencies, disposition counts, histograms) — fast, testable, reproducible
-- **LLM-assisted** for qualitative analysis (language extraction, signature-phrase detection, twin-case narrative generation, winning-play classification) with structured prompts
+The skill has three cleanly separated stages:
+
+- **Pure Python data layer** — fetching, caching, deterministic stats (rejection rates, citation frequencies, disposition counts, histograms), provenance capture. Returns a `profile_dict` with raw material (OA text, twin-case amendment text, disposition timelines) and computed metrics. **No LLM calls from Python.**
+- **Claude in conversation** — all qualitative analysis (tells extraction, twin-case narrative generation, winning-play classification, Action Kit recommendations, Short Version synthesis). Claude reads raw material from the profile dict and does the LLM work inline during response generation. `SKILL.md` carries the prompts that guide Claude through each qualitative task.
+- **Pure Python rendering layer** — `format_profile.py` (Markdown chat headline) and `dashboard_renderer.py` (HTML dashboard) accept the data dict *plus* Claude's generated narrative content as arguments, then produce the final artifacts.
+
+**Implications for the build:**
+- No `language_extraction.py` Python file. The data layer returns raw OA text; Claude extracts tells in-conversation.
+- Twin-case narratives, winning-play classification, and Action Kit content are Claude's job, guided by `SKILL.md` prompts.
+- Zero Python-side LLM dependency, zero Anthropic API key requirement, zero rate limiting beyond USPTO's.
 
 ### Reasoning trace as a first-class principle
 
@@ -165,7 +173,6 @@ Examiner Profile Claude Skill/
     context_resolver.py        # resolve_from_app(app_number) -> dict | None
     rejection_fingerprint.py   # compute_rejection_fingerprint(app_data) -> dict
     citation_fingerprint.py
-    language_extraction.py     # LLM-assisted signature-phrase mining
     disposition_stats.py
     appeal_posture.py          # uses ptab_search
     claim_comparator.py        # find_twin_cases(claims, examiner_apps) -> list
@@ -387,7 +394,7 @@ The dashboard is the primary deliverable for serious drafting work. The Markdown
 
 - **Self-contained single HTML file.** All data (inlined as JSON), the charting library (ECharts, ~1MB minified), CSS, and templates are inlined into one file. No CDN, no server, no Internet required after generation. Opens in any browser, works offline forever, lives in the matter folder, can be emailed or archived.
 - **Reasoning trace surfaced everywhere.** If the attorney can't see how the AI arrived at a recommendation, they won't trust it — and a recommendation an attorney won't trust is worse than no recommendation at all. So every prescription has a "Why" button. Every chart has a "What's in this" button. Every receipt is clickable through to the underlying cases. The dashboard *is* the receipts layer that makes the Vision's "decision-grade information based on verifiable data" framing real.
-- **Consulting-firm aesthetic with a fixed classic palette.** McKinsey-style: deep navy primary (~`#051C2C`), charcoal text, cream/off-white background, with a single restrained accent color (e.g., a muted teal or burnt orange) reserved for top-level callouts and Why-button highlights. No theming engine. No color picker. No dark mode in V1. No firm branding. The visual restraint is part of the deliverable's authority.
+- **Modern analytics product aesthetic.** Think Linear / Stripe / Notion — contemporary, confident, visually impressive without being gaudy. Bold typography (clean sans-serif paired with a display face for hero metrics), generous white space, semantic color use (green/amber/red for outcome signals, a strong primary accent for key callouts), card-based layouts with subtle elevation, large hero numbers that dominate the top of each panel. Looks high-end when screen-shared to a client. Not a restrained consulting PDF; not a Bloomberg terminal. A product that feels alive. No theming engine, no color picker, no firm branding — one polished default look.
 - **Radical compression.** One bottom-line answer per panel with one click to the supporting evidence. The discipline is choosing what NOT to show.
 
 ### Layout
@@ -423,7 +430,7 @@ The dashboard is the primary deliverable for serious drafting work. The Markdown
 ### V1 features locked in
 - The four rows above
 - Reasoning trace surfacing throughout (Why buttons, What's in this buttons, clickable receipts)
-- McKinsey-style classic palette baked in (no picker, no theming engine)
+- Modern analytics product aesthetic baked in: bold typography, semantic color, card-based layout with subtle elevation, large hero metrics (no picker, no theming engine)
 - Print-to-PDF via browser print mode (free with HTML)
 
 ### V1 features deferred (possibly later)
@@ -436,7 +443,7 @@ The dashboard is the primary deliverable for serious drafting work. The Markdown
 - **Dark mode** — not in V1; the classic light palette is the deliverable
 
 ### What's not on the dashboard, on purpose
-- **Theming engine, color picker, custom color schemes** — the dashboard ships with one fixed McKinsey-style classic palette. Visual restraint is part of the deliverable's authority.
+- **Theming engine, color picker, custom color schemes** — the dashboard ships with one polished, impressive-by-default look. No customization surface.
 - **Drill-into-everything by default** — drill-downs are for the curious 20%, not the default reading order. **The exception is provenance**: "Why" buttons should be one click away from every assertion, because if the attorney can't see how the AI arrived at a recommendation, they won't trust it.
 - **Firm logo / branding upload** — not in V1. Generic is fine; the deliverable carries authority through visual restraint and reasoning rigor, not branding.
 - **Live data refresh** — by design, the dashboard is a snapshot from the cached profile, not a window onto live data.
@@ -447,14 +454,14 @@ The dashboard is the primary deliverable for serious drafting work. The Markdown
 - Context resolution (dual-path: app number auto-pull, manual fallback via Claude conversation)
 - Rejection fingerprint
 - Citation fingerprint (with kryptonite/paper tiger classification)
-- Tells extraction from OA text (phrases preceding allowance vs. final — not general signature mining)
+- Tells extraction — data layer returns raw OA text; Claude extracts the tells (phrases preceding allowance vs. final) in-conversation using SKILL.md prompt guidance. Not a Python step.
 - Disposition stats (incl. AFCP/post-final behavior and continuation treatment)
 - Appeal posture (via PTAB)
 - Twin case matching + implicit allowance standard (when claims are in conversation context)
 - **Interview behavioral analysis** via file wrapper document codes (no PDFs) — interview event detection, pre/post amendment diffing, interview lift
 - **Reasoning trace** captured throughout the data layer — every metric and recommendation is wrapped in `{value, source_apps, source_calls, threshold, what_would_change_it}` so the dashboard's "Why" affordances have real provenance to surface
 - **Action Kits** — all four (Interview, Response, Strategic, Expectations) rendered conditionally based on invocation context
-- **Standalone interactive HTML dashboard** — self-contained single file with embedded charting library (ECharts), inlined data, McKinsey-style classic palette baked in, reasoning-trace "Why" buttons throughout. Opens in any browser, works offline, can be emailed.
+- **Standalone interactive HTML dashboard** — self-contained single file with embedded charting library (ECharts), inlined data, modern analytics product aesthetic (Linear/Stripe/Notion energy), reasoning-trace "Why" buttons throughout. Opens in any browser, works offline, can be emailed.
 - Markdown chat headline (Short Version + dashboard file path) + standalone HTML dashboard, both from the same data layer
 - Per-examiner caching
 - SKILL.md routing brain (selects which Action Kit(s) to render, generates the dashboard, prints the file path in the chat headline)
@@ -505,13 +512,12 @@ The other Dreaming Portfolio ideas (case law monitoring, amendment pathfinding, 
    - Implement `examiner_profile.py` orchestrator (search_by_examiner with art unit + date filter → paginate → iterate per-app)
    - Implement `rejection_fingerprint.py` and `disposition_stats.py` (pure Python on API returns; `disposition_stats.py` also handles interview event detection via file wrapper document codes, AFCP/post-final behavior analysis, and continuation treatment)
    - Implement `citation_fingerprint.py` (with kryptonite/paper tiger classification)
-   - Implement `language_extraction.py` (LLM pass over OA text — narrowed to extracting *tells*, phrases preceding allowance vs. final)
    - Implement `appeal_posture.py` (single `ptab_search` call)
    - Implement `claim_comparator.py` (twin-case matching + implicit allowance standard when claims provided)
    - Implement `cache.py` (per-examiner JSON cache with normalized keys)
    - Implement `action_kits.py` (renders all four V1 Action Kits — Interview, Response, Strategic, Expectations — from profile dict + invocation context)
    - Implement `format_profile.py` (Markdown chat headline: Short Version + the active Action Kit's headline calls + the dashboard file path)
    - Bundle ECharts minified JS into `vendor/echarts.min.js` and create `templates/dashboard.html.j2` with the layout from the Dashboard Design section
-   - Implement `dashboard_renderer.py` (loads the template, inlines the data + JS + CSS in the McKinsey-style classic palette, writes the standalone HTML to `output/`, returns the file path)
+   - Implement `dashboard_renderer.py` (loads the template, inlines the data + JS + CSS in the modern analytics product aesthetic, writes the standalone HTML to `output/`, returns the file path)
    - Write `SKILL.md` with routing patterns and decision matrix for Claude (chooses Action Kits, generates dashboard, prints file path in chat headline)
    - Test end-to-end against a known examiner with a known application number — verify the dashboard opens cleanly in a fresh browser with no Internet connection
