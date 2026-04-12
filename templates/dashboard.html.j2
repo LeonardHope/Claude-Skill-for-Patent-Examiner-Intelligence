@@ -928,6 +928,50 @@
     </div>
     {% endif %}
 
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  V2: Verbatim Winning Plays — what applicants actually said  #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.verbatim_plays and profile.verbatim_plays.successful_extractions > 0 %}
+    {% set vp = profile.verbatim_plays %}
+    <div class="card full-width">
+      <h2>Verbatim Winning Responses ({{ vp.successful_extractions }} extracted via OCR)</h2>
+      <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
+        For each allowed case, the applicant's remarks filed between the last rejection and the Notice of Allowance were downloaded and OCR'd. Below is the verbatim text — the actual arguments and amendment summaries that convinced this examiner to allow. Grouped by the rejection basis that was on the case.
+      </div>
+
+      {% for basis, basis_plays in vp.plays_by_basis.value.items() %}
+      <div style="margin-bottom: 32px;">
+        <h2 style="margin-bottom: 16px; color: var(--text);">Overcoming §{{ basis }} — {{ basis_plays | length }} winning response{{ 's' if basis_plays | length != 1 }}</h2>
+        {% for play in basis_plays %}
+        <div style="background: var(--bg); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border-left: 4px solid var(--allowed);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div>
+              <a href="https://patentcenter.uspto.gov/applications/{{ play.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 700;"><code>{{ play.application_number }}</code></a>
+              <span style="color: var(--text-muted); margin-left: 12px;">{{ play.title[:55] }}{% if play.title|length > 55 %}…{% endif %}</span>
+            </div>
+            <span style="color: var(--text-muted); font-size: 12px;">{{ play.rem_date }}</span>
+          </div>
+          <div style="font-size: 14px; line-height: 1.7; color: var(--text); white-space: pre-wrap; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; max-height: 400px; overflow-y: auto; padding-right: 8px;">{{ play.remarks_excerpt }}</div>
+          <div style="margin-top: 8px; font-size: 11px; color: var(--text-muted);">
+            Text extracted via Tesseract OCR. <a href="https://patentcenter.uspto.gov/applications/{{ play.application_number }}" target="_blank" style="color: var(--accent);">Verify on Patent Center</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+
+      <details>
+        <summary>Why this</summary>
+        <dl class="reasoning">
+          <dt>What this shows</dt>
+          <dd>{{ vp.plays_by_basis.threshold }}</dd>
+          <dt>OCR accuracy</dt>
+          <dd>Text is extracted from USPTO PDF documents using Tesseract OCR at 300 DPI. Quality is generally high for electronically-filed documents but may contain minor errors for older scanned filings. Always verify critical language against the original on Patent Center.</dd>
+        </dl>
+      </details>
+    </div>
+    {% endif %}
+
     {# §2 Citation Fingerprint REMOVED from dashboard.                #}
     {# Reason: (1) cross-docket citation data is not actionable —    #}
     {# examiners search based on claims, not habit. (2) Surfacing    #}

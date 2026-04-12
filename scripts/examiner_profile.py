@@ -32,6 +32,7 @@ from scripts.citation_fingerprint import fetch_citation_fingerprint
 from scripts.disposition_stats import compute_disposition_stats
 from scripts.winning_patterns import fetch_winning_patterns
 from scripts.action_kits import generate_action_kits
+from scripts.verbatim_plays import fetch_verbatim_plays
 from scripts.claim_comparator import find_twin_cases
 from scripts.confidence import compute_confidence
 
@@ -444,6 +445,28 @@ def profile_examiner(
         )
     else:
         profile["twin_cases"] = None
+
+    # V2: Verbatim Plays — download and OCR the applicant's winning
+    # responses for each allowed app. This is the most expensive step
+    # (PDF downloads at 4/min) but produces the highest-value insight:
+    # the exact words that convinced this examiner.
+    try:
+        verbatim = fetch_verbatim_plays(
+            all_apps, winning, rejection_fingerprint, verbose=True,
+        )
+        api_calls.extend(verbatim.get("api_calls", []))
+        profile["verbatim_plays"] = verbatim
+    except (ImportError, RuntimeError) as e:
+        # OCR dependencies not installed — skip V2 gracefully
+        profile["verbatim_plays"] = None
+        if True:  # verbose
+            import sys
+            print(f"  [verbatim plays] skipped: {e}", file=sys.stderr)
+
+    # Update api call count after V2
+    profile["_meta"]["api_calls"] = api_calls
+    profile["_meta"]["total_api_calls"] = len(api_calls)
+    profile["_meta"]["total_duration_seconds"] = round(time.time() - start_time, 3)
 
     # Action Kits — data-driven recommendations from the profile data.
     # Always available in the dashboard even when emailed to non-Claude users.
