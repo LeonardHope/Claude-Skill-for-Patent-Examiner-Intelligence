@@ -934,37 +934,31 @@
     {% if profile.verbatim_plays and profile.verbatim_plays.successful_extractions > 0 %}
     {% set vp = profile.verbatim_plays %}
     <div class="card full-width">
-      <h2>How Claims Were Amended to Get Allowed ({{ vp.successful_extractions }} cases extracted via OCR)</h2>
+      <h2>Claim Amendments That Overcame Rejections ({{ vp.successful_extractions }} cases)</h2>
       <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
-        For each allowed case, the applicant's <strong>amended claims</strong> and <strong>remarks</strong> filed between the last rejection and the Notice of Allowance were downloaded and OCR'd. The claims show the exact language that was allowed; the remarks explain what was changed and why. Grouped by the rejection basis that was on the case.
+        For each allowed case, this section shows the <strong>specific claim amendment that caused the examiner to withdraw each rejection basis</strong>. The amendment shown is the one filed right before the OA that dropped the basis — not necessarily the final response before allowance. Grouped by the rejection type that was overcome. The pages below are images of the actual claims as filed.
       </div>
 
       {% for basis, basis_plays in vp.plays_by_basis.value.items() %}
       <div style="margin-bottom: 32px;">
-        <h2 style="margin-bottom: 16px; color: var(--text);">Overcoming §{{ basis }} — {{ basis_plays | length }} winning response{{ 's' if basis_plays | length != 1 }}</h2>
+        <h2 style="margin-bottom: 16px; color: var(--text);">Amendment That Overcame §{{ basis }} — {{ basis_plays | length }} case{{ 's' if basis_plays | length != 1 }}</h2>
         {% for play in basis_plays %}
         <div style="background: var(--bg); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border-left: 4px solid var(--allowed);">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
             <div>
               <a href="https://patentcenter.uspto.gov/applications/{{ play.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 700;"><code>{{ play.application_number }}</code></a>
               <span style="color: var(--text-muted); margin-left: 12px;">{{ play.title[:55] }}{% if play.title|length > 55 %}…{% endif %}</span>
             </div>
-            <span style="color: var(--text-muted); font-size: 12px;">{{ play.rem_date }}</span>
+            <div style="text-align: right; font-size: 12px; color: var(--text-muted);">
+              Filed: {{ play.clm_date }}<br>
+              Window: {{ play.window }}
+            </div>
           </div>
-          {% if play.claims_text %}
-          <div style="margin-bottom: 12px;">
-            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--allowed); margin-bottom: 8px;">Allowed Claims</div>
-            <div style="font-size: 13px; line-height: 1.7; color: var(--text); white-space: pre-wrap; font-family: 'SF Mono', Monaco, 'Courier New', monospace; max-height: 400px; overflow-y: auto; padding: 16px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;">{{ play.claims_text }}</div>
-          </div>
-          {% endif %}
-          {% if play.remarks_excerpt %}
-          <details{% if not play.claims_text %} open{% endif %}>
-            <summary style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); cursor: pointer;">Applicant's Remarks</summary>
-            <div style="font-size: 14px; line-height: 1.7; color: var(--text); white-space: pre-wrap; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; max-height: 300px; overflow-y: auto; padding: 12px 0;">{{ play.remarks_excerpt }}</div>
-          </details>
-          {% endif %}
-          <div style="margin-top: 8px; font-size: 11px; color: var(--text-muted);">
-            Text extracted via Tesseract OCR. <a href="https://patentcenter.uspto.gov/applications/{{ play.application_number }}" target="_blank" style="color: var(--accent);">Verify on Patent Center</a>
+          {% for img_b64 in play.page_images %}
+          <img src="data:image/jpeg;base64,{{ img_b64 }}" alt="Claims page {{ loop.index }} — App {{ play.application_number }}" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; box-shadow: var(--shadow-sm);">
+          {% endfor %}
+          <div style="font-size: 12px; color: var(--text-muted);">
+            Showing first {{ play.page_count }} page{{ 's' if play.page_count != 1 }} of the claims amendment. <a href="https://patentcenter.uspto.gov/applications/{{ play.application_number }}" target="_blank" style="color: var(--accent);">View full document on Patent Center →</a>
           </div>
         </div>
         {% endfor %}
