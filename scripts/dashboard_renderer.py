@@ -57,6 +57,7 @@ def render_dashboard(
     output_dir: Optional[Path] = None,
     filename: Optional[str] = None,
     recent_apps_limit: int = 12,
+    narrative: Optional[dict] = None,
 ) -> Path:
     """Render the profile as a self-contained HTML dashboard.
 
@@ -71,6 +72,12 @@ def render_dashboard(
         recent_apps_limit: How many recent apps to show in the table
             (the remaining apps are still in the inlined JSON, available
             to JavaScript interactions).
+        narrative: Optional dict of Claude-generated narrative sections
+            to embed in the dashboard. Keys:
+            - ``synthesis_101``: Claude's analysis of the §101 amendment
+              pattern across the examiner's allowed cases. Plain text,
+              rendered as-is in the dashboard. This is the big value-add —
+              Claude reads the claim texts and explains the pattern.
 
     Returns:
         Path to the written HTML file.
@@ -123,6 +130,7 @@ def render_dashboard(
         recent_apps=recent_apps,
         profile_json=profile_json,
         echarts_js=echarts_js,
+        narrative=narrative or {},
     )
 
     output_path = output_dir / filename

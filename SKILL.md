@@ -95,7 +95,17 @@ profile = profile_examiner(
 )
 
 # Render the dashboard (writes to output/<cache_key>.html)
-dashboard_path = render_dashboard(profile)
+# After generating the profile, if synthesis_101 data is available,
+# read the claim texts and generate the §101 synthesis narrative.
+# Then pass it to render_dashboard so it's embedded in the HTML.
+narrative = {}
+if profile.get("synthesis_101") and profile["synthesis_101"].get("cases"):
+    # Claude: read the claim_1_text from each case in
+    # profile["synthesis_101"]["cases"] and write a synthesis
+    # paragraph following the PROMPT below. Store it in:
+    narrative["synthesis_101"] = "..."  # Claude fills this in
+
+dashboard_path = render_dashboard(profile, narrative=narrative)
 ```
 
 A fresh profile takes ~3–10 seconds for a typical examiner (1 API call
@@ -250,6 +260,40 @@ profile's OA text (if the user pastes an OA or references one). Then:
 This is qualitative work that requires Claude's judgment. The data
 layer provides the rejection records and their basis codes; Claude
 reads the actual OA text and does the linguistic analysis.
+
+### PROMPT: §101 Amendment Synthesis (the big value-add)
+
+When the user has a §101 rejection from this examiner and the profile
+has `synthesis_101.cases` with extracted claim 1 text, Claude should:
+
+1. **Read all the claim 1 texts** from the synthesis_101 section.
+   These are the independent claims that overcame this examiner's §101.
+
+2. **Identify the structural pattern.** What do these claims have in
+   common that satisfied the examiner's §101 analysis? Common patterns
+   to look for:
+   - Specific hardware or system architecture elements
+   - Particular data transformations or processing steps
+   - Unconventional technical implementations (not just "on a computer")
+   - Limitations that tie the abstract concept to a specific technology
+   - "Wherein" clauses that add technical specificity
+
+3. **Read the user's pending claim 1** (from the conversation context —
+   the user will paste it or reference the Sample Case).
+
+4. **Generate a specific amendment suggestion.** Not "add more technical
+   detail" (useless). Instead: "Based on 5 cases where applicants
+   overcame LABOGIN's §101, the pattern is [X]. Your claim 1 currently
+   lacks [Y]. Consider adding a limitation along the lines of [specific
+   language] to claim 1, which mirrors the approach in [app number]
+   that was allowed after the same §101 framework."
+
+5. **Cite the source.** Every suggestion must reference the specific
+   allowed case it's based on, with a Patent Center link.
+
+**Critical:** This is a SUGGESTION, not legal advice. Frame it as
+"based on the pattern in this examiner's allowed cases, consider..."
+— not "you should amend to..." The attorney makes the final call.
 
 ### PROMPT: Action Kit — Interview
 
