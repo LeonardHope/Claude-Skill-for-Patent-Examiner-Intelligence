@@ -934,9 +934,9 @@
     {% if profile.verbatim_plays and profile.verbatim_plays.successful_extractions > 0 %}
     {% set vp = profile.verbatim_plays %}
     <div class="card full-width">
-      <h2>Verbatim Winning Responses ({{ vp.successful_extractions }} extracted via OCR)</h2>
+      <h2>How Claims Were Amended to Get Allowed ({{ vp.successful_extractions }} cases extracted via OCR)</h2>
       <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
-        For each allowed case, the applicant's remarks filed between the last rejection and the Notice of Allowance were downloaded and OCR'd. Below is the verbatim text — the actual arguments and amendment summaries that convinced this examiner to allow. Grouped by the rejection basis that was on the case.
+        For each allowed case, the applicant's <strong>amended claims</strong> and <strong>remarks</strong> filed between the last rejection and the Notice of Allowance were downloaded and OCR'd. The claims show the exact language that was allowed; the remarks explain what was changed and why. Grouped by the rejection basis that was on the case.
       </div>
 
       {% for basis, basis_plays in vp.plays_by_basis.value.items() %}
@@ -951,7 +951,18 @@
             </div>
             <span style="color: var(--text-muted); font-size: 12px;">{{ play.rem_date }}</span>
           </div>
-          <div style="font-size: 14px; line-height: 1.7; color: var(--text); white-space: pre-wrap; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; max-height: 400px; overflow-y: auto; padding-right: 8px;">{{ play.remarks_excerpt }}</div>
+          {% if play.claims_text %}
+          <div style="margin-bottom: 12px;">
+            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--allowed); margin-bottom: 8px;">Allowed Claims</div>
+            <div style="font-size: 13px; line-height: 1.7; color: var(--text); white-space: pre-wrap; font-family: 'SF Mono', Monaco, 'Courier New', monospace; max-height: 400px; overflow-y: auto; padding: 16px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;">{{ play.claims_text }}</div>
+          </div>
+          {% endif %}
+          {% if play.remarks_excerpt %}
+          <details{% if not play.claims_text %} open{% endif %}>
+            <summary style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); cursor: pointer;">Applicant's Remarks</summary>
+            <div style="font-size: 14px; line-height: 1.7; color: var(--text); white-space: pre-wrap; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; max-height: 300px; overflow-y: auto; padding: 12px 0;">{{ play.remarks_excerpt }}</div>
+          </details>
+          {% endif %}
           <div style="margin-top: 8px; font-size: 11px; color: var(--text-muted);">
             Text extracted via Tesseract OCR. <a href="https://patentcenter.uspto.gov/applications/{{ play.application_number }}" target="_blank" style="color: var(--accent);">Verify on Patent Center</a>
           </div>
