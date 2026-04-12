@@ -179,6 +179,21 @@ def fetch_rejection_fingerprint(apps: list, verbose: bool = False) -> dict:
                 for b in bases:
                     first_action_basis[b] += 1
 
+    # Per-app rejection RECORD count — total records, not unique OAs.
+    # One OA with §101+§102+§103 produces 3 records.
+    per_app_rejection_count = Counter(app_num for app_num, _ in all_rejections)
+
+    # Per-app unique OFFICE ACTION count — deduplicated by submissionDate.
+    # This is what disposition_stats uses for the "OAs to allowance" histogram.
+    _oa_keys: set[tuple[str, str]] = set()
+    per_app_oa_count: Counter = Counter()
+    for app_num, rec in all_rejections:
+        sd = rec.get("submissionDate", "") or ""
+        key = (app_num, sd)
+        if key not in _oa_keys:
+            _oa_keys.add(key)
+            per_app_oa_count[app_num] += 1
+
     # Trend by submission year
     year_counts: Counter = Counter()
     for _, rec in all_rejections:
@@ -250,6 +265,8 @@ def fetch_rejection_fingerprint(apps: list, verbose: bool = False) -> dict:
             ),
             what_would_change_it="New rejections being issued; API data refresh.",
         ),
+        "per_app_rejection_count": dict(per_app_rejection_count),
+        "per_app_oa_count": dict(per_app_oa_count),
         "api_calls": api_calls,
     }
 
@@ -272,5 +289,7 @@ def _empty_fingerprint() -> dict:
         ),
         "first_action_basis_distribution": empty_prov,
         "trend_by_year": empty_prov,
+        "per_app_rejection_count": {},
+        "per_app_oa_count": {},
         "api_calls": [],
     }

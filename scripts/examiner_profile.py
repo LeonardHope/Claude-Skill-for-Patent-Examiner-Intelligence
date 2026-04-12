@@ -28,6 +28,7 @@ from scripts.uspto.patent_search import search_patents
 from scripts import cache
 from scripts.appeal_posture import fetch_appeal_posture
 from scripts.rejection_fingerprint import fetch_rejection_fingerprint
+from scripts.disposition_stats import compute_disposition_stats
 
 
 # ── Provenance helpers ────────────────────────────────────────────────
@@ -351,6 +352,10 @@ def profile_examiner(
         "apps": all_apps,
         "appeal_posture": appeal_posture,  # §5 — PTAB appeal decisions for this docket
         "rejection_fingerprint": rejection_fingerprint,  # §1 — per-app rejection analysis
+        # §4 disposition_stats is computed AFTER the profile dict is built
+        # (it reads from both apps and rejection_fingerprint). Placeholder
+        # here; filled in below.
+        "disposition_stats": None,
         "metrics": {
             "sample_size": _provenance(
                 value=len(all_apps),
@@ -397,6 +402,10 @@ def profile_examiner(
             "max_apps": max_apps,
         },
     }
+
+    # §4 Disposition Stats — computed from the assembled profile dict
+    # (reads apps + rejection_fingerprint, no new API calls).
+    profile["disposition_stats"] = compute_disposition_stats(profile)
 
     # Save to cache (best-effort)
     try:

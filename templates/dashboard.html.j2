@@ -458,6 +458,45 @@
       </div>
 
       {# ──────────────────────────────────────────────────────────── #}
+      {#  §4 Disposition Stats — allowance rate + histogram            #}
+      {# ──────────────────────────────────────────────────────────── #}
+      {% set ds = profile.disposition_stats %}
+      {% if ds %}
+      <div class="card">
+        <h2>Disposition</h2>
+        <div style="display: flex; gap: 32px; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap;">
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--allowed);">{{ (ds.allowance_rate.value * 100) | round(1) }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Allowance<br>Rate</div>
+          </div>
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--abandoned);">{{ (ds.abandonment_rate.value * 100) | round(1) }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Abandonment<br>Rate</div>
+          </div>
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent);">{{ (ds.first_action_allowance_rate.value * 100) | round(1) }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">First-Action<br>Allowance</div>
+          </div>
+        </div>
+        {% if ds.actions_to_allowance_histogram.value %}
+        <h2 style="margin-top: 8px;">Actions to Allowance</h2>
+        <div id="chart-actions-histogram" class="chart" style="height: 200px;"></div>
+        {% endif %}
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>What this shows</dt>
+            <dd>{{ ds.allowance_rate.threshold }}</dd>
+            <dt>First-action allowance</dt>
+            <dd>{{ ds.first_action_allowance_rate.threshold }}</dd>
+            <dt>Actions-to-allowance</dt>
+            <dd>{{ ds.actions_to_allowance_histogram.threshold }}</dd>
+          </dl>
+        </details>
+      </div>
+      {% endif %}
+
+      {# ──────────────────────────────────────────────────────────── #}
       {#  §1 Rejection Fingerprint — statutory basis distribution     #}
       {# ──────────────────────────────────────────────────────────── #}
       <div class="card">
@@ -634,6 +673,46 @@
         barMaxWidth: 44
       }]
     });
+
+    // ── Actions-to-allowance histogram ────────────────────────────
+    const histEl = document.getElementById('chart-actions-histogram');
+    if (histEl && profileData.disposition_stats) {
+      const histData = profileData.disposition_stats.actions_to_allowance_histogram.value;
+      const histKeys = Object.keys(histData).map(Number).sort((a, b) => a - b);
+      const histLabels = histKeys.map(k => k === 0 ? '1st action' : k + ' OA' + (k > 1 ? 's' : ''));
+      const histValues = histKeys.map(k => histData[k]);
+      const histChart = echarts.init(histEl);
+      histChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: params => `${params[0].name}: <strong>${params[0].value}</strong> app${params[0].value !== 1 ? 's' : ''} allowed`
+        },
+        grid: { left: 72, right: 20, top: 8, bottom: 28 },
+        xAxis: {
+          type: 'category',
+          data: histLabels,
+          axisLine: { lineStyle: { color: '#cbd5e1' } },
+          axisTick: { show: false },
+          axisLabel: { color: '#64748b', fontSize: 11 }
+        },
+        yAxis: {
+          type: 'value',
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+          axisLabel: { color: '#64748b', fontSize: 11 },
+          minInterval: 1
+        },
+        series: [{
+          type: 'bar',
+          data: histValues,
+          itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] },
+          barMaxWidth: 36
+        }]
+      });
+      window.addEventListener('resize', () => histChart.resize());
+    }
 
     // ── Rejection fingerprint horizontal bar chart ────────────────
     const rejEl = document.getElementById('chart-rejection');
