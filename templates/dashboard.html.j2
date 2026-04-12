@@ -57,7 +57,7 @@
       gap: 32px;
     }
     .header-meta .eyebrow {
-      font-size: 11px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--text-muted);
@@ -78,7 +78,7 @@
     .header-meta .subtitle strong { color: var(--text); font-weight: 600; }
     .header-meta .caveat {
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 13px;
       margin-top: 10px;
       font-style: italic;
       max-width: 620px;
@@ -99,10 +99,10 @@
       font-variant-numeric: tabular-nums;
     }
     .hero-stat .label {
-      font-size: 11px;
+      font-size: 13px;
       color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       font-weight: 600;
       margin-top: 8px;
     }
@@ -122,11 +122,11 @@
       box-shadow: var(--shadow-sm);
     }
     .card h2 {
-      font-size: 11px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       margin-bottom: 20px;
     }
     .chart { height: 280px; }
@@ -144,14 +144,15 @@
       font-weight: 700;
       color: var(--text-muted);
       text-transform: uppercase;
-      font-size: 10px;
-      letter-spacing: 0.08em;
+      font-size: 12px;
+      letter-spacing: 0.06em;
       border-bottom: 2px solid var(--border);
     }
     td {
       padding: 14px 12px;
       border-bottom: 1px solid var(--border);
       vertical-align: top;
+      font-size: 15px;
     }
     tr:last-child td { border-bottom: none; }
     tr:hover td { background: var(--bg); }
@@ -164,9 +165,9 @@
     /* Status badges */
     .badge {
       display: inline-block;
-      padding: 4px 10px;
+      padding: 4px 12px;
       border-radius: 20px;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -250,7 +251,7 @@
     }
     details summary {
       cursor: pointer;
-      font-size: 12px;
+      font-size: 13px;
       color: var(--accent);
       font-weight: 600;
       text-transform: uppercase;
@@ -273,14 +274,14 @@
       border-radius: 8px;
       padding: 16px 20px;
       margin-top: 12px;
-      font-size: 13px;
+      font-size: 14px;
       line-height: 1.6;
     }
     .reasoning dt {
       font-weight: 700;
       color: var(--text);
       margin-top: 10px;
-      font-size: 11px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
@@ -302,30 +303,49 @@
 
     /* Confidence banner */
     .confidence-banner {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 16px 24px;
+      padding: 24px 28px;
       border-radius: 12px;
       margin-bottom: 24px;
-      font-size: 13px;
-      line-height: 1.5;
+      font-size: 15px;
+      line-height: 1.6;
     }
     .confidence-banner.high { background: var(--allowed-bg); border-left: 4px solid var(--allowed); }
     .confidence-banner.medium { background: var(--pending-bg); border-left: 4px solid var(--pending); }
     .confidence-banner.low { background: var(--abandoned-bg); border-left: 4px solid var(--abandoned); }
     .confidence-banner .level {
       font-weight: 800;
-      font-size: 11px;
+      font-size: 14px;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
-      white-space: nowrap;
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
     }
     .confidence-banner.high .level { color: var(--allowed); }
     .confidence-banner.medium .level { color: var(--pending); }
     .confidence-banner.low .level { color: var(--abandoned); }
-    .confidence-banner .flags { color: var(--text-muted); }
-    .confidence-banner .flags strong { color: var(--text); }
+    .confidence-banner ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .confidence-banner li {
+      padding: 4px 0;
+      color: var(--text);
+      position: relative;
+      padding-left: 20px;
+    }
+    .confidence-banner li::before {
+      content: '•';
+      position: absolute;
+      left: 4px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .confidence-banner li .flag-label {
+      font-weight: 700;
+    }
+    .confidence-banner li .flag-desc {
+      color: var(--text-muted);
+    }
 
     /* Download buttons */
     .download-bar {
@@ -499,14 +519,24 @@
     {% set conf = profile.confidence %}
     <div class="confidence-banner {{ conf.overall.value }}">
       <div class="level">{{ conf.overall.value }} confidence</div>
-      <div class="flags">
-        {{ conf.sample_size_assessment }}
-        {% if conf.red_flags %}
-          {% for flag in conf.red_flags %}
-            &nbsp;·&nbsp; <strong>{{ flag.label }}:</strong> {{ flag.description }}
-          {% endfor %}
+      <ul>
+        <li>
+          <span class="flag-label">Sample size:</span>
+          <span class="flag-desc">{{ conf.sample_size_assessment }}</span>
+        </li>
+        {% for flag in conf.red_flags %}
+        <li>
+          <span class="flag-label">{{ flag.label }}:</span>
+          <span class="flag-desc">{{ flag.description }}</span>
+        </li>
+        {% endfor %}
+        {% if conf.data_freshness %}
+        <li>
+          <span class="flag-label">Most recent data:</span>
+          <span class="flag-desc">Latest filing from {{ conf.data_freshness.pretty }} ({{ conf.data_freshness.age_days }} days ago)</span>
+        </li>
         {% endif %}
-      </div>
+      </ul>
     </div>
     {% endif %}
 
