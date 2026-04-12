@@ -95,7 +95,17 @@ profile = profile_examiner(
 )
 
 # Render the dashboard (writes to output/<cache_key>.html)
-dashboard_path = render_dashboard(profile)
+# After generating the profile, if synthesis_101 data is available,
+# read the claim texts and generate the §101 synthesis narrative.
+# Then pass it to render_dashboard so it's embedded in the HTML.
+narrative = {}
+if profile.get("synthesis_101") and profile["synthesis_101"].get("cases"):
+    # Claude: read the claim_1_text from each case in
+    # profile["synthesis_101"]["cases"] and write a synthesis
+    # paragraph following the PROMPT below. Store it in:
+    narrative["synthesis_101"] = "..."  # Claude fills this in
+
+dashboard_path = render_dashboard(profile, narrative=narrative)
 ```
 
 A fresh profile takes ~3–10 seconds for a typical examiner (1 API call
