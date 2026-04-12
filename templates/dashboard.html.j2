@@ -76,6 +76,14 @@
       font-size: 15px;
     }
     .header-meta .subtitle strong { color: var(--text); font-weight: 600; }
+    .header-meta .caveat {
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-top: 10px;
+      font-style: italic;
+      max-width: 620px;
+      line-height: 1.5;
+    }
     .hero-stats {
       display: flex;
       gap: 48px;
@@ -257,9 +265,20 @@
         <div class="eyebrow">Patent Examiner Intelligence</div>
         <h1>{{ profile.examiner }}</h1>
         <div class="subtitle">
-          <strong>Art Unit {{ profile.art_unit }}</strong> &nbsp;·&nbsp;
-          {{ profile.years }} years of history &nbsp;·&nbsp;
-          Filed between {{ profile.date_range.from }} and {{ profile.date_range.to }}
+          <strong>Art Unit {{ profile.art_unit }}</strong>
+          {% if profile.effective_date_range and profile.effective_date_range.pretty_from %}
+          &nbsp;·&nbsp;
+          Docket covers
+          <strong>{{ profile.effective_date_range.pretty_from }} – {{ profile.effective_date_range.pretty_to }}</strong>
+          ({{ profile.effective_date_range.span_description }})
+          {% else %}
+          &nbsp;·&nbsp; No applications in window
+          {% endif %}
+        </div>
+        <div class="caveat">
+          The ODP API surfaces only the <em>current</em> examiner assignment for each case —
+          any applications this examiner worked on that have since been reassigned are
+          not visible here.
         </div>
       </div>
       <div class="hero-stats">
@@ -295,13 +314,13 @@
       </div>
 
       <div class="card">
-        <h2>Filings by Year</h2>
+        <h2>Cases Examined by Filing Year</h2>
         <div id="chart-filings" class="chart"></div>
         <details>
           <summary>Why this</summary>
           <dl class="reasoning">
-            <dt>Threshold</dt>
-            <dd>All applications filed within the {{ profile.years }}-year window where <code>examinerNameText</code> matches <strong>{{ profile.examiner }}</strong> and <code>groupArtUnitNumber = {{ profile.art_unit }}</code>.</dd>
+            <dt>What this shows</dt>
+            <dd>Every application currently assigned to <strong>{{ profile.examiner }}</strong> in <code>AU {{ profile.art_unit }}</code>, grouped by the year the application was originally filed with the USPTO. "Filing year" is when the applicant submitted the case — which is typically 1–2 years before the examiner was actually docketed to it.</dd>
             <dt>What would change it</dt>
             <dd>{{ profile.metrics.sample_size.what_would_change_it }}</dd>
             <dt>Source call</dt>
@@ -405,7 +424,7 @@
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        formatter: params => `${params[0].axisValue}: <strong>${params[0].value}</strong> filings`
+        formatter: params => `${params[0].axisValue}: <strong>${params[0].value}</strong> cases`
       },
       grid: { left: 48, right: 20, top: 20, bottom: 32 },
       xAxis: {
