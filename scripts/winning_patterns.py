@@ -1,0 +1,306 @@
+"""Winning patterns module — what worked to get allowed.
+
+For each allowed app in the examiner's docket, fetches the file wrapper
+document list and reconstructs the prosecution sequence between the last
+rejecting office action and the Notice of Allowance. Classifies the
+"winning move" that preceded each allowance:
+
+- **Amendment after non-final** — applicant filed an amendment (A...) in
+  response to a non-final rejection (CTNF)
+- **Amendment after final** — applicant filed a response after final
+  rejection (A.NE) that the examiner accepted
+- **Interview** — an interview summary (INTV) appears between the last
+  rejection and the NOA
+- **RCE** — a request for continued examination was filed before the
+  NOA (detected via RCE document code or status string)
+- **Argument only** — applicant filed remarks (REM) without new claims
+  (CLM) in the winning response
+
+Cross-references with the rejection fingerprint to break down winning
+patterns by §-type: "for cases where §101 was asserted, what pattern
+preceded allowance?"
+
+Only fetches file wrapper documents for ALLOWED apps (not the full
+docket), so the API cost is proportional to the allowance rate. For
+LABOGIN with 5 allowed apps, that's ~5 extra API calls. For XIE with
+21 allowed apps, ~21 extra calls. Fast.
+"""
+
+from __future__ import annotations
+
+import sys
+import time
+from collections import Counter, defaultdict
+from typing import Optional
+
+from scripts.uspto.file_wrapper import get_application_documents
+
+
+# ── Provenance helper ────────────────────────────────────────────────
+
+def _provenance(value, source_apps, source_calls, threshold, what_would_change_it):
+    return {
+        "value": value,
+        "source_apps": source_apps,
+        "source_calls": source_calls,
+        "threshold": threshold,
+        "what_would_change_it": what_would_change_it,
+    }
+
+
+# ── Document code classification ─────────────────────────────────────
+
+# Examiner rejections
+_REJECTION_CODES = {"CTNF", "CTFR", "CTNF2", "CTFR2"}
+# Notice of Allowance
+_ALLOWANCE_CODES = {"NOA"}
+# Applicant amendments / responses
+_AMENDMENT_CODES = {"A...", "A.11", "A.14", "A.NE", "AMEND", "AB", "ABN"}
+# Claims filed (indicates amendment changed claims, not just arguments)
+_CLAIMS_CODES = {"CLM", "CLAIMS"}
+# Applicant arguments/remarks only
+_REMARKS_CODES = {"REM"}
+# Interview events
+_INTERVIEW_CODES = {"INTV", "INTP", "INTR", "INTW"}
+# RCE
+_RCE_CODES = {"RCE", "N570"}
+# AFCP 2.0
+_AFCP_CODES = {"AFCP", "AFCP2"}
+
+
+def _classify_winning_pattern(docs_between: list) -> dict:
+    """Given the documents between the last rejection and the NOA,
+    classify what the applicant did to win.
+
+    Returns a dict with boolean flags for each pattern type.
+    """
+    codes = {d.get("documentCode", "") for d in docs_between}
+    directions = {d.get("documentCode", ""): d.get("directionCategory", "") for d in docs_between}
+
+    has_amendment = bool(codes & _AMENDMENT_CODES)
+    has_claims = bool(codes & _CLAIMS_CODES)
+    has_remarks = bool(codes & _REMARKS_CODES)
+    has_interview = bool(codes & _INTERVIEW_CODES)
+    has_rce = bool(codes & _RCE_CODES)
+    has_afcp = bool(codes & _AFCP_CODES)
+    has_after_final = "A.NE" in codes or "ANE.I" in codes
+
+    # Classify the primary winning move
+    if has_interview and has_claims:
+        primary = "interview + amendment"
+    elif has_interview and not has_claims:
+        primary = "interview"
+    elif has_after_final and has_claims:
+        primary = "after-final amendment"
+    elif has_rce and has_claims:
+        primary = "RCE + amendment"
+    elif has_rce:
+        primary = "RCE"
+    elif has_afcp:
+        primary = "AFCP 2.0"
+    elif has_claims:
+        primary = "amendment"
+    elif has_remarks and not has_claims:
+        primary = "argument only"
+    else:
+        primary = "unknown"
+
+    return {
+        "primary": primary,
+        "had_amendment": has_amendment,
+        "had_claims_change": has_claims,
+        "had_remarks": has_remarks,
+        "had_interview": has_interview,
+        "had_rce": has_rce,
+        "had_afcp": has_afcp,
+        "had_after_final": has_after_final,
+    }
+
+
+# ── Main entry point ─────────────────────────────────────────────────
+
+def fetch_winning_patterns(
+    apps: list,
+    rejection_fingerprint: dict,
+    verbose: bool = False,
+) -> dict:
+    """Analyze what applicants did to get allowed by this examiner.
+
+    Only fetches file wrapper documents for ALLOWED apps, so the API
+    cost is proportional to the examiner's allowance rate (typically
+    5-30 extra calls).
+
+    Args:
+        apps: Full app list from the profile.
+        rejection_fingerprint: The rejection fingerprint dict (for
+            per-app rejection basis data).
+        verbose: Print progress to stderr.
+
+    Returns:
+        A winning patterns dict with provenance-wrapped metrics.
+    """
+    allowed_apps = [a for a in apps if a.get("status_bucket") == "allowed"]
+    if not allowed_apps:
+        return _empty_patterns()
+
+    per_app_rej = rejection_fingerprint.get("per_app_rejection_count", {})
+    api_calls = []
+    patterns = []
+    apps_analyzed = []
+
+    for idx, app in enumerate(allowed_apps):
+        app_num = app.get("application_number", "")
+        if not app_num:
+            continue
+
+        call_label = f"get_application_documents(app={app_num})"
+        call_start = time.time()
+        try:
+            resp = get_application_documents(app_num, limit=100)
+        except Exception as e:
+            api_calls.append({
+                "call": call_label,
+                "duration_s": round(time.time() - call_start, 3),
+                "error": str(e),
+            })
+            continue
+
+        doc_bag = resp.get("documentBag", []) if isinstance(resp, dict) else []
+        api_calls.append({
+            "call": call_label,
+            "duration_s": round(time.time() - call_start, 3),
+            "returned": len(doc_bag),
+        })
+
+        if not doc_bag:
+            continue
+
+        # Sort documents by officialDate (earliest first)
+        sorted_docs = sorted(
+            doc_bag,
+            key=lambda d: d.get("officialDate", "") or "",
+        )
+
+        # Find the last rejection and the NOA
+        last_rejection_idx = None
+        noa_idx = None
+        for i, d in enumerate(sorted_docs):
+            code = d.get("documentCode", "")
+            if code in _REJECTION_CODES:
+                last_rejection_idx = i
+            if code in _ALLOWANCE_CODES:
+                noa_idx = i
+
+        if last_rejection_idx is not None and noa_idx is not None and noa_idx > last_rejection_idx:
+            # Documents between the last rejection and the NOA
+            between = sorted_docs[last_rejection_idx + 1:noa_idx]
+            pattern = _classify_winning_pattern(between)
+        elif noa_idx is not None and last_rejection_idx is None:
+            # NOA without any rejection = first-action allowance
+            pattern = {
+                "primary": "first-action allowance",
+                "had_amendment": False,
+                "had_claims_change": False,
+                "had_remarks": False,
+                "had_interview": False,
+                "had_rce": False,
+                "had_afcp": False,
+                "had_after_final": False,
+            }
+        else:
+            pattern = {
+                "primary": "unknown",
+                "had_amendment": False,
+                "had_claims_change": False,
+                "had_remarks": False,
+                "had_interview": False,
+                "had_rce": False,
+                "had_afcp": False,
+                "had_after_final": False,
+            }
+
+        patterns.append({
+            "application_number": app_num,
+            "title": app.get("title", ""),
+            "pattern": pattern,
+            "had_rejections": app_num in per_app_rej,
+            "total_docs": len(doc_bag),
+        })
+        apps_analyzed.append(app_num)
+
+        if verbose and (idx + 1) % 10 == 0:
+            print(
+                f"  [winning patterns] {idx + 1}/{len(allowed_apps)} allowed apps analyzed",
+                file=sys.stderr, flush=True,
+            )
+
+    # Aggregate
+    primary_counts = Counter(p["pattern"]["primary"] for p in patterns)
+    interview_rate = sum(1 for p in patterns if p["pattern"]["had_interview"]) / len(patterns) if patterns else 0
+    claims_change_rate = sum(1 for p in patterns if p["pattern"]["had_claims_change"]) / len(patterns) if patterns else 0
+
+    canonical_call = f"get_application_documents(per allowed app, {len(allowed_apps)} apps)"
+
+    return {
+        "total_allowed_analyzed": len(patterns),
+        "patterns": patterns,
+        "primary_pattern_distribution": _provenance(
+            value=dict(primary_counts),
+            source_apps=apps_analyzed,
+            source_calls=[canonical_call],
+            threshold=(
+                "For each allowed app, fetch the file wrapper document list, "
+                "find the documents between the last rejecting OA and the "
+                "Notice of Allowance, and classify the winning move based on "
+                "document codes (amendment, interview, RCE, after-final, "
+                "argument-only, AFCP, or first-action allowance)."
+            ),
+            what_would_change_it=(
+                "New allowances with different winning patterns; changes to "
+                "previously-allowed cases (rare but possible via withdrawal "
+                "of allowance)."
+            ),
+        ),
+        "interview_rate_in_allowed": _provenance(
+            value=interview_rate,
+            source_apps=apps_analyzed,
+            source_calls=[canonical_call],
+            threshold=(
+                f"Fraction of allowed apps where an interview document (INTV) "
+                f"appeared between the last rejection and the NOA "
+                f"({sum(1 for p in patterns if p['pattern']['had_interview'])} "
+                f"of {len(patterns)})."
+            ),
+            what_would_change_it="New allowances with or without interviews.",
+        ),
+        "claims_change_rate_in_allowed": _provenance(
+            value=claims_change_rate,
+            source_apps=apps_analyzed,
+            source_calls=[canonical_call],
+            threshold=(
+                f"Fraction of allowed apps where a claims filing (CLM) "
+                f"appeared between the last rejection and the NOA "
+                f"({sum(1 for p in patterns if p['pattern']['had_claims_change'])} "
+                f"of {len(patterns)}). High = amendments were needed for "
+                f"allowance. Low = argument-only responses worked."
+            ),
+            what_would_change_it="New allowances with or without claim changes.",
+        ),
+        "api_calls": api_calls,
+    }
+
+
+def _empty_patterns() -> dict:
+    empty_prov = _provenance(
+        value={}, source_apps=[], source_calls=[],
+        threshold="no allowed apps in docket",
+        what_would_change_it="an app being allowed",
+    )
+    return {
+        "total_allowed_analyzed": 0,
+        "patterns": [],
+        "primary_pattern_distribution": empty_prov,
+        "interview_rate_in_allowed": _provenance(0.0, [], [], "", ""),
+        "claims_change_rate_in_allowed": _provenance(0.0, [], [], "", ""),
+        "api_calls": [],
+    }

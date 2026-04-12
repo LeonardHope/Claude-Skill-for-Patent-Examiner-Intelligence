@@ -738,6 +738,77 @@
     </div>
 
     {# ──────────────────────────────────────────────────────────── #}
+    {#  Winning Patterns — what worked to get allowed               #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.winning_patterns and profile.winning_patterns.total_allowed_analyzed > 0 %}
+    {% set wp = profile.winning_patterns %}
+    <div class="card full-width">
+      <h2>What Worked — Winning Patterns for Allowed Cases ({{ wp.total_allowed_analyzed }} analyzed)</h2>
+      <div style="display: flex; gap: 32px; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap;">
+        <div>
+          <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--allowed); line-height: 1; font-variant-numeric: tabular-nums;">{{ (wp.interview_rate_in_allowed.value * 100) | round(0) | int }}%</div>
+          <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 6px;">Had Interview<br>Before Allowance</div>
+        </div>
+        <div>
+          <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums;">{{ (wp.claims_change_rate_in_allowed.value * 100) | round(0) | int }}%</div>
+          <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 6px;">Had Claims Change<br>Before Allowance</div>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>App Number</th>
+            <th>Title</th>
+            <th>Winning Move</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in wp.patterns %}
+          <tr>
+            <td><code>{{ p.application_number }}</code></td>
+            <td>{{ (p.title or '')|truncate(50, true, '…') }}</td>
+            <td><span class="badge badge-allowed" style="font-size: 11px;">{{ p.pattern.primary }}</span></td>
+            <td style="font-size: 13px; color: var(--text-muted);">
+              {% if p.pattern.had_interview %}Interview{% endif %}
+              {% if p.pattern.had_claims_change %}{% if p.pattern.had_interview %} + {% endif %}Claims amended{% endif %}
+              {% if p.pattern.had_rce %}{% if p.pattern.had_interview or p.pattern.had_claims_change %} + {% endif %}RCE{% endif %}
+              {% if p.pattern.had_after_final %}{% if p.pattern.had_interview or p.pattern.had_claims_change or p.pattern.had_rce %} + {% endif %}After-final{% endif %}
+              {% if not p.pattern.had_interview and not p.pattern.had_claims_change and not p.pattern.had_rce and not p.pattern.had_after_final %}
+                {% if p.pattern.primary == 'first-action allowance' %}No rejection issued{% else %}—{% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div style="margin-top: 20px; font-size: 14px; color: var(--text-muted); line-height: 1.6;">
+        <strong>Pattern distribution:</strong>
+        {% for pattern, count in wp.primary_pattern_distribution.value.items() %}
+          {{ pattern }}: <strong>{{ count }}</strong>{% if not loop.last %} &nbsp;·&nbsp; {% endif %}
+        {% endfor %}
+      </div>
+      <details>
+        <summary>Why this</summary>
+        <dl class="reasoning">
+          <dt>What this shows</dt>
+          <dd>{{ wp.primary_pattern_distribution.threshold }}</dd>
+          <dt>What would change it</dt>
+          <dd>{{ wp.primary_pattern_distribution.what_would_change_it }}</dd>
+        </dl>
+      </details>
+    </div>
+    {% elif profile.winning_patterns and profile.winning_patterns.total_allowed_analyzed == 0 %}
+    <div class="card full-width">
+      <h2>What Worked — Winning Patterns</h2>
+      <div class="appeal-empty">
+        <strong>No allowed cases to analyze.</strong><br>
+        This examiner has zero allowances in the current docket, so there are no winning patterns to extract.
+      </div>
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
     {#  §2 Citation Fingerprint — top references + kryptonite       #}
     {# ──────────────────────────────────────────────────────────── #}
     {% set cf = profile.citation_fingerprint %}
