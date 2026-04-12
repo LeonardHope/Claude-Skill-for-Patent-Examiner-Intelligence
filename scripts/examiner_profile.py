@@ -48,13 +48,54 @@ def _provenance(value, source_apps, source_calls, threshold, what_would_change_i
 
 # ── Data extraction helpers ───────────────────────────────────────────
 
+def status_bucket(status: str) -> str:
+    """Classify a raw ODP status string into a coarse bucket.
+
+    Buckets: ``'allowed'``, ``'pending'``, ``'abandoned'``, ``'other'``.
+    This is a thin first-pass categorization, not a full disposition
+    analysis — that lives in the future ``disposition_stats`` module.
+    Exported (not underscore-prefixed) so the renderer can reuse it via
+    import rather than duplicating the keyword list.
+
+    **Order matters.** Abandoned is checked before allowed because a
+    status like *"Abandoned -- Failure to Pay Issue Fee"* contains both
+    an abandonment signal and the substring "issue fee"; the abandonment
+    outcome wins because the case is, in fact, abandoned.
+    """
+    s = (status or "").lower()
+    # Abandoned / terminated states (checked first — see docstring)
+    if any(kw in s for kw in ("abandoned", "expired", "terminated")):
+        return "abandoned"
+    # Allowed / granted states
+    if any(kw in s for kw in (
+        "patented", "allowance", "allowed", "granted", "issued", "issue fee",
+    )):
+        return "allowed"
+    # Active prosecution states
+    if any(kw in s for kw in (
+        "docketed", "non final", "nonfinal", "non-final", "final rejection",
+        "office action", "response", "examiner", "exam", "appeal", "rce",
+        "amendment", "pending", "pre-exam", "awaiting", "reply",
+        "request for continued examination", "ready for examination",
+    )):
+        return "pending"
+    return "other"
+
+
 def _extract_app(app: dict) -> dict:
-    """Flatten the ODP app response into the dict shape the profile stores."""
+    """Flatten the ODP app response into the dict shape the profile stores.
+
+    Includes a pre-computed ``status_bucket`` so downstream consumers
+    (dashboard renderer, chat formatter, disposition stats) can read the
+    bucket directly instead of re-running the classifier.
+    """
     meta = app.get("applicationMetaData", {})
+    status = meta.get("applicationStatusDescriptionText", "") or ""
     return {
         "application_number": app.get("applicationNumberText", ""),
         "title": meta.get("inventionTitle", ""),
-        "status": meta.get("applicationStatusDescriptionText", ""),
+        "status": status,
+        "status_bucket": status_bucket(status),
         "filing_date": meta.get("filingDate", ""),
         "grant_date": meta.get("grantDate", ""),
         "patent_number": meta.get("patentNumber", ""),
@@ -62,23 +103,6 @@ def _extract_app(app: dict) -> dict:
         "art_unit": meta.get("groupArtUnitNumber", ""),
         "cpc": sorted({str(c) for c in meta.get("cpcClassificationBag", []) if c}),
     }
-
-
-def _status_bucket(status: str) -> str:
-    """Classify a raw ODP status string into a coarse bucket.
-
-    Buckets: 'allowed', 'pending', 'abandoned', 'other'.
-    This is a thin first-pass categorization, not a full disposition
-    analysis (which comes later in disposition_stats.py).
-    """
-    s = (status or "").lower()
-    if "patented" in s or "issue" in s or "allowed" in s:
-        return "allowed"
-    if "abandoned" in s or "expired" in s:
-        return "abandoned"
-    if "docketed" in s or "office action" in s or "response" in s or "exam" in s or "pending" in s:
-        return "pending"
-    return "other"
 
 
 # ── Main orchestrator ─────────────────────────────────────────────────
@@ -205,7 +229,7 @@ def profile_examiner(
             break
 
     # Derive a simple status breakdown (coarse buckets for the thin slice)
-    status_buckets = Counter(_status_bucket(a["status"]) for a in all_apps)
+    status_buckets = Counter(a["status_bucket"] for a in all_apps)
 
     canonical_source_call = (
         f'search_patents(q="applicationMetaData.examinerNameText:{examiner}"'

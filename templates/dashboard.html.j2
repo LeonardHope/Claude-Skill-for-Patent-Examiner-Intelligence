@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ profile.examiner }} — Examiner Profile (AU {{ profile.art_unit }})</title>
+  <style>
+    /* ──────────────────────────────────────────────────────────────
+       Modern analytics product aesthetic
+       Clean sans-serif, card-based layout, semantic color, large
+       hero metrics. Designed to look high-end when screen-shared.
+       ────────────────────────────────────────────────────────────── */
+    :root {
+      --bg: #f6f7f9;
+      --card-bg: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-light: #dbeafe;
+      --allowed: #10b981;
+      --allowed-bg: #ecfdf5;
+      --pending: #f59e0b;
+      --pending-bg: #fffbeb;
+      --abandoned: #ef4444;
+      --abandoned-bg: #fef2f2;
+      --other: #94a3b8;
+      --other-bg: #f8fafc;
+      --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 32px 24px 64px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    /* Header strip */
+    .header {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 36px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 32px;
+    }
+    .header-meta .eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .header-meta h1 {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+      line-height: 1.1;
+    }
+    .header-meta .subtitle {
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+    .header-meta .subtitle strong { color: var(--text); font-weight: 600; }
+    .hero-stats {
+      display: flex;
+      gap: 48px;
+      align-items: flex-start;
+    }
+    .hero-stat { text-align: right; }
+    .hero-stat .number {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-stat .label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    /* Card grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card h2 {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 20px;
+    }
+    .chart { height: 280px; }
+    .card.full-width { grid-column: 1 / -1; }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      border-bottom: 2px solid var(--border);
+    }
+    td {
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg); }
+    td code {
+      font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    /* Status badges */
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      line-height: 1.4;
+    }
+    .badge-allowed { background: var(--allowed-bg); color: var(--allowed); }
+    .badge-pending { background: var(--pending-bg); color: var(--pending); }
+    .badge-abandoned { background: var(--abandoned-bg); color: var(--abandoned); }
+    .badge-other { background: var(--other-bg); color: var(--other); }
+
+    /* "Why" reasoning trace disclosure */
+    details {
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      list-style: none;
+      user-select: none;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::before {
+      content: '▸ ';
+      display: inline-block;
+      transition: transform 0.15s;
+    }
+    details[open] summary::before {
+      transform: rotate(90deg);
+    }
+    details summary:hover { color: var(--text); }
+    .reasoning {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-top: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .reasoning dt {
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 10px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .reasoning dt:first-child { margin-top: 0; }
+    .reasoning dd {
+      color: var(--text-muted);
+      margin-left: 0;
+      margin-top: 4px;
+    }
+    .reasoning dd code {
+      background: var(--card-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 12px;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .footer code {
+      background: var(--card-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'SF Mono', Monaco, monospace;
+      border: 1px solid var(--border);
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Header strip: examiner identity + hero metrics              #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="header">
+      <div class="header-meta">
+        <div class="eyebrow">Examiner Profile</div>
+        <h1>{{ profile.examiner }}</h1>
+        <div class="subtitle">
+          <strong>Art Unit {{ profile.art_unit }}</strong> &nbsp;·&nbsp;
+          {{ profile.years }} years of history &nbsp;·&nbsp;
+          Filed between {{ profile.date_range.from }} and {{ profile.date_range.to }}
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="number">{{ profile.metrics.sample_size.value }}</div>
+          <div class="label">Applications<br>in Window</div>
+        </div>
+        <div class="hero-stat">
+          <div class="number">{{ profile.metrics.total_in_api.value }}</div>
+          <div class="label">Total<br>in API</div>
+        </div>
+      </div>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Charts grid: status breakdown + filings by year             #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="grid">
+      <div class="card">
+        <h2>Status Breakdown</h2>
+        <div id="chart-status" class="chart"></div>
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>Threshold</dt>
+            <dd>{{ profile.metrics.status_breakdown.threshold }}</dd>
+            <dt>What would change it</dt>
+            <dd>{{ profile.metrics.status_breakdown.what_would_change_it }}</dd>
+            <dt>Source call</dt>
+            <dd><code>{{ profile.metrics.status_breakdown.source_calls[0] }}</code></dd>
+          </dl>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Filings by Year</h2>
+        <div id="chart-filings" class="chart"></div>
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>Threshold</dt>
+            <dd>All applications filed within the {{ profile.years }}-year window where <code>examinerNameText</code> matches <strong>{{ profile.examiner }}</strong> and <code>groupArtUnitNumber = {{ profile.art_unit }}</code>.</dd>
+            <dt>What would change it</dt>
+            <dd>{{ profile.metrics.sample_size.what_would_change_it }}</dd>
+            <dt>Source call</dt>
+            <dd><code>{{ profile.metrics.sample_size.source_calls[0] }}</code></dd>
+          </dl>
+        </details>
+      </div>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Recent applications table                                   #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="card">
+      <h2>Recent Applications &nbsp;·&nbsp; showing {{ recent_apps|length }} of {{ profile.metrics.sample_size.value }}</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>App Number</th>
+            <th>Title</th>
+            <th>Filed</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in recent_apps %}
+          <tr>
+            <td><code>{{ app.application_number }}</code></td>
+            <td>{{ (app.title or '')|truncate(70, true, '…') }}</td>
+            <td>{{ app.filing_date }}</td>
+            <td><span class="badge badge-{{ app.status_bucket }}">{{ app.status_bucket }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Footer: provenance metadata                                 #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="footer">
+      Generated <code>{{ profile.generated_at }}</code>
+      &nbsp;·&nbsp;
+      {{ profile._meta.total_api_calls }} API call{% if profile._meta.total_api_calls != 1 %}s{% endif %}
+      in {{ profile._meta.total_duration_seconds }}s
+      {% if profile._meta.from_cache %}&nbsp;·&nbsp; <em>from cache</em>{% endif %}
+      <br>
+      Examiner Profile Claude Skill &nbsp;·&nbsp; V1 thin slice
+    </div>
+  </div>
+
+  {# ECharts library, inlined from vendor/echarts.min.js #}
+  <script>{{ echarts_js|safe }}</script>
+
+  {# Chart initialization #}
+  <script>
+    const profileData = {{ profile_json|safe }};
+
+    // ── Status breakdown donut chart ────────────────────────────
+    const statusData = profileData.metrics.status_breakdown.value;
+    const statusColors = {
+      allowed: '#10b981',
+      pending: '#f59e0b',
+      abandoned: '#ef4444',
+      other: '#94a3b8'
+    };
+    const statusChart = echarts.init(document.getElementById('chart-status'));
+    statusChart.setOption({
+      tooltip: {
+        trigger: 'item',
+        formatter: '{b}: <strong>{c}</strong> ({d}%)'
+      },
+      legend: {
+        bottom: 0,
+        icon: 'circle',
+        textStyle: { color: '#64748b', fontSize: 12, fontWeight: 500 }
+      },
+      series: [{
+        type: 'pie',
+        radius: ['55%', '78%'],
+        center: ['50%', '42%'],
+        avoidLabelOverlap: false,
+        label: { show: false },
+        labelLine: { show: false },
+        data: Object.entries(statusData).map(([k, v]) => ({
+          name: k.charAt(0).toUpperCase() + k.slice(1),
+          value: v,
+          itemStyle: { color: statusColors[k] || '#94a3b8' }
+        }))
+      }]
+    });
+
+    // ── Filings by year bar chart ───────────────────────────────
+    const years = {};
+    profileData.apps.forEach(a => {
+      const y = (a.filing_date || '').slice(0, 4);
+      if (y) years[y] = (years[y] || 0) + 1;
+    });
+    const sortedYears = Object.keys(years).sort();
+    const filingsChart = echarts.init(document.getElementById('chart-filings'));
+    filingsChart.setOption({
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: params => `${params[0].axisValue}: <strong>${params[0].value}</strong> filings`
+      },
+      grid: { left: 48, right: 20, top: 20, bottom: 32 },
+      xAxis: {
+        type: 'category',
+        data: sortedYears,
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisTick: { show: false },
+        axisLabel: { color: '#64748b', fontSize: 12 }
+      },
+      yAxis: {
+        type: 'value',
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+        axisLabel: { color: '#64748b', fontSize: 12 }
+      },
+      series: [{
+        type: 'bar',
+        data: sortedYears.map(y => years[y]),
+        itemStyle: { color: '#2563eb', borderRadius: [4, 4, 0, 0] },
+        barMaxWidth: 44
+      }]
+    });
+
+    // Responsive resize
+    window.addEventListener('resize', () => {
+      statusChart.resize();
+      filingsChart.resize();
+    });
+  </script>
+</body>
+</html>
