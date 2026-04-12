@@ -775,6 +775,67 @@
     </div>
 
     {# ──────────────────────────────────────────────────────────── #}
+    {#  §6 Twin Cases — structurally similar cases in the docket    #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.twin_cases and profile.twin_cases.twins_found > 0 %}
+    {% set tc = profile.twin_cases %}
+    <div class="card full-width">
+      <h2>Your Case Specifically — {{ tc.twins_found }} Twin Cases (CPC: {{ tc.user_cpc | join(', ') }})</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>App Number</th>
+            <th>Title</th>
+            <th>Filed</th>
+            <th>Outcome</th>
+            <th>OAs</th>
+            <th>Winning Move</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for twin in tc.twins.value %}
+          <tr>
+            <td><code>{{ twin.application_number }}</code></td>
+            <td>{{ (twin.title or '')|truncate(45, true, '…') }}</td>
+            <td>{{ twin.filing_date }}</td>
+            <td><span class="badge badge-{{ twin.status_bucket }}">{{ twin.status_bucket }}</span></td>
+            <td style="font-variant-numeric: tabular-nums; font-weight: 600;">{{ twin.oa_count }}</td>
+            <td>
+              {% if twin.winning_pattern %}
+                <span class="badge badge-allowed" style="font-size: 11px;">{{ twin.winning_pattern }}</span>
+              {% else %}
+                <span style="color: var(--text-muted);">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if tc.recommended_pattern.value.pattern %}
+      <div style="margin-top: 20px; padding: 16px 20px; background: var(--allowed-bg); border-left: 3px solid var(--allowed); border-radius: 4px; font-size: 15px; line-height: 1.5;">
+        <strong>Recommended approach:</strong> {{ tc.recommended_pattern.value.pattern }}
+        ({{ tc.recommended_pattern.value.count }} of {{ tc.recommended_pattern.value.total_allowed_twins }} allowed twins used this approach)
+      </div>
+      {% endif %}
+      <div style="margin-top: 16px; font-size: 14px; color: var(--text-muted);">
+        <strong>Twin-case outcome distribution:</strong>
+        {% for bucket, count in tc.predicted_outcome.value.items() %}
+          {{ bucket }}: <strong>{{ count }}</strong>{% if not loop.last %} · {% endif %}
+        {% endfor %}
+      </div>
+      <details>
+        <summary>Why this</summary>
+        <dl class="reasoning">
+          <dt>What this shows</dt>
+          <dd>{{ tc.twins.threshold }}</dd>
+          <dt>What would change it</dt>
+          <dd>{{ tc.twins.what_would_change_it }}</dd>
+        </dl>
+      </details>
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
     {#  Winning Patterns — what worked to get allowed               #}
     {# ──────────────────────────────────────────────────────────── #}
     {% if profile.winning_patterns and profile.winning_patterns.total_allowed_analyzed > 0 %}

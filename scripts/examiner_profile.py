@@ -32,6 +32,7 @@ from scripts.citation_fingerprint import fetch_citation_fingerprint
 from scripts.disposition_stats import compute_disposition_stats
 from scripts.winning_patterns import fetch_winning_patterns
 from scripts.action_kits import generate_action_kits
+from scripts.claim_comparator import find_twin_cases
 from scripts.confidence import compute_confidence
 
 
@@ -430,6 +431,19 @@ def profile_examiner(
     profile["_meta"]["api_calls"] = api_calls
     profile["_meta"]["total_api_calls"] = len(api_calls)
     profile["_meta"]["total_duration_seconds"] = round(time.time() - start_time, 3)
+
+    # §6 Twin Cases — CPC-based matching against the user's application.
+    # Only computed when CPC codes are provided (via context resolution
+    # or explicit parameter). Zero additional API calls.
+    if cpc:
+        cpc_list = [cpc] if isinstance(cpc, str) else cpc
+        profile["twin_cases"] = find_twin_cases(
+            user_cpc=cpc_list,
+            user_app_number=None,  # filled by Claude when invoking with an app number
+            profile=profile,
+        )
+    else:
+        profile["twin_cases"] = None
 
     # Action Kits — data-driven recommendations from the profile data.
     # Always available in the dashboard even when emailed to non-Claude users.
