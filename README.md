@@ -2,7 +2,23 @@
 
 Patent Examiner Intelligence is a Claude skill — an AI-powered tool that a patent attorney invokes through natural conversation with Claude. The attorney asks Claude to profile an examiner, and the skill handles the rest: fetching data from the USPTO's public APIs, computing the analysis, and producing an interactive HTML dashboard that can be opened in any browser, emailed to a colleague, or archived with the case file.
 
-The skill builds a comprehensive, data-driven profile of any USPTO patent examiner using their publicly available examination history. It surfaces the patterns that matter for prosecution strategy — rejection tendencies, citation behavior, allowance rates, appeal outcomes, and what actually worked to get cases allowed — and delivers them with full provenance so every number can be verified.
+The skill builds a comprehensive, data-driven profile of any USPTO patent examiner using their publicly available examination history. It surfaces the patterns that matter for prosecution strategy — rejection tendencies, allowance rates, appeal outcomes, and what actually worked to get cases allowed — and delivers them with full provenance so every number can be verified.
+
+## Dashboard
+
+The dashboard is the primary deliverable — a self-contained HTML file that works offline and can be emailed or archived with the case record.
+
+![Header with examiner identity, confidence assessment, and strategic recommendations](assets/dashboard-01-header.png)
+
+![Appeal/RCE strategy, expectations for first encounter, status breakdown, and PTAB appeal posture](assets/dashboard-02-strategy.png)
+
+![Disposition stats with allowance histogram, rejection fingerprint by statutory basis, and filing trend](assets/dashboard-03-charts.png)
+
+![Twin cases — CPC-matched applications from this examiner's docket with outcomes and winning patterns](assets/dashboard-04-twin-cases.png)
+
+![Recent applications with Patent Center links, and data methodology with source documentation](assets/dashboard-05-methodology.png)
+
+> *Screenshots from a V1 profile of examiner LABOGIN, DORETHEA L (AU 3624). Update these after V2.*
 
 ## Status
 
@@ -12,14 +28,13 @@ The skill builds a comprehensive, data-driven profile of any USPTO patent examin
 
 Before drafting a response or walking into an examiner interview, an attorney needs to understand who they're dealing with. The examiner's track record — what they reject, what references they reach for, how often they allow, whether appeals succeed — is all public data. But assembling it manually from USPTO sources takes hours, and existing analytics tools stop at surface-level statistics.
 
-This tool does the assembly automatically and goes further: it classifies which references the examiner has never been overcome on, which ones have never blocked an allowance, how many office actions it typically takes to get to allowance, and whether the examiner's PTAB appeal record suggests an appeal is worth pursuing. Every number links back to the underlying cases so the attorney can verify any claim the tool makes.
+This tool does the assembly automatically and goes further: it shows how many office actions it typically takes to get to allowance, whether the examiner's PTAB appeal record suggests an appeal is worth pursuing, and what applicants specifically did to overcome each type of rejection. Every number links back to the underlying cases on USPTO Patent Center so the attorney can verify any claim the tool makes.
 
 ## What's in the profile
 
 | Module | What it computes |
 |---|---|
 | **§1 Rejection Fingerprint** | Statutory basis distribution (§101/§102/§103/§112/DP), multi-basis stacking rate, first-action basis distribution, rejection trend by year |
-| **§2 Citation Fingerprint** | Top-cited references, kryptonite refs (never overcome), paper tigers (never blocked allowance), patent vs. NPL ratio |
 | **§3 Tells** | Phrases preceding allowance vs. final rejection (Claude extracts in conversation via SKILL.md prompts) |
 | **§4 Disposition Stats** | Allowance rate, abandonment rate, first-action allowance rate, actions-to-allowance histogram |
 | **§5 Appeal Posture** | PTAB appeal outcomes, reversal rate, grounds distribution, appeal rate, small-sample caveat |
@@ -94,7 +109,7 @@ The setup wizard will:
 ### V1 — Complete
 All modules built and operational:
 - Context resolution (app number → examiner + AU auto-pull, with fallback)
-- §1–§7 insight modules (rejection fingerprint, citation fingerprint, tells, disposition stats, appeal posture, twin cases, confidence)
+- §1–§7 insight modules (rejection fingerprint, tells, disposition stats, appeal posture, twin cases, confidence)
 - Winning patterns analysis (what worked to get allowed)
 - Data-driven Action Kits (Response / Interview / Strategic / Expectations)
 - Standalone HTML dashboard with ECharts, chart drill-down, reasoning-trace "Why" buttons, download (HTML + PDF), and data methodology section
