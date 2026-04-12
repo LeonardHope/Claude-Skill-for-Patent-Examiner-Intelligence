@@ -45,7 +45,8 @@ _pytesseract = None
 _CACHE_DIR = Path(__file__).resolve().parent.parent / "cache" / "downloads"
 _REJECTION_CODES = {"CTNF", "CTFR", "CTNF2", "CTFR2"}
 _ALLOWANCE_CODES = {"NOA"}
-_RESPONSE_CODES = {"REM"}  # Focus on remarks — the most valuable document
+_RESPONSE_CODES = {"REM"}  # Applicant's remarks/arguments
+_CLAIMS_CODES = {"CLM"}    # Amended claims (the actual allowed language)
 
 
 def _ensure_ocr_deps():
@@ -88,17 +89,24 @@ def _download_pdf(url: str, dest: Path) -> bool:
 
 
 def _ocr_pdf(pdf_path: Path) -> str:
-    """Extract text from a PDF via OCR. Returns concatenated text."""
+    """Extract text from a PDF via OCR. Returns concatenated text.
+
+    Uses Tesseract's best LSTM engine (--oem 3) at 400 DPI with
+    grayscale preprocessing for better accuracy on USPTO scans.
+    """
     _ensure_ocr_deps()
     try:
-        images = _pdf2image.convert_from_path(str(pdf_path), dpi=300)
+        images = _pdf2image.convert_from_path(str(pdf_path), dpi=400, grayscale=True)
     except Exception as e:
         return f"[PDF conversion failed: {e}]"
+
+    # Tesseract config: LSTM engine, assume uniform block of text
+    tess_config = "--oem 3 --psm 6"
 
     texts = []
     for img in images:
         try:
-            text = _pytesseract.image_to_string(img)
+            text = _pytesseract.image_to_string(img, config=tess_config)
             if text:
                 texts.append(text.strip())
         except Exception as e:
@@ -202,65 +210,81 @@ def fetch_verbatim_plays(
             })
             continue
 
-        # Find the REM document between last rejection and NOA
+        # Find the REM and CLM documents between last rejection and NOA
         between = parsed[last_rej_idx + 1:noa_idx]
         rem_docs = [d for d in between if d["code"] in _RESPONSE_CODES and d["download_url"]]
+        clm_docs = [d for d in between if d["code"] in _CLAIMS_CODES and d["download_url"]]
 
-        if not rem_docs:
+        if not rem_docs and not clm_docs:
             plays.append({
                 "application_number": app_num,
                 "title": app.get("title", ""),
                 "bases_overcome": sorted(per_app_bases.get(app_num, [])),
+                "claims_text": None,
                 "remarks_text": None,
-                "status": "no_rem_document",
+                "status": "no_response_documents",
             })
             continue
 
-        # Download and OCR the REM document
-        rem_doc = rem_docs[-1]  # use the latest one if multiple
-        pdf_path = _CACHE_DIR / f"{app_num}_REM.pdf"
-
-        dl_start = time.time()
-        success = _download_pdf(rem_doc["download_url"], pdf_path)
-        api_calls.append({
-            "call": f"download_pdf({app_num}_REM)",
-            "duration_s": round(time.time() - dl_start, 3),
-            "cached": pdf_path.exists() and (time.time() - dl_start) < 0.1,
-        })
-
-        if not success:
-            plays.append({
-                "application_number": app_num,
-                "title": app.get("title", ""),
-                "bases_overcome": sorted(per_app_bases.get(app_num, [])),
-                "remarks_text": None,
-                "status": "download_failed",
+        # Download and OCR the CLM (claims) document — this is the
+        # primary deliverable: the actual claim language that was allowed
+        claims_text = None
+        if clm_docs:
+            clm_doc = clm_docs[-1]
+            clm_path = _CACHE_DIR / f"{app_num}_CLM.pdf"
+            dl_start = time.time()
+            success = _download_pdf(clm_doc["download_url"], clm_path)
+            api_calls.append({
+                "call": f"download_pdf({app_num}_CLM)",
+                "duration_s": round(time.time() - dl_start, 3),
+                "cached": clm_path.exists() and (time.time() - dl_start) < 0.1,
             })
-            continue
+            if success:
+                claims_text = _ocr_pdf(clm_path)
 
-        # OCR
-        remarks_text = _ocr_pdf(pdf_path)
+        # Download and OCR the REM (remarks) document — the applicant's
+        # explanation of what was changed and why
+        remarks_text = None
+        if rem_docs:
+            rem_doc = rem_docs[-1]
+            rem_path = _CACHE_DIR / f"{app_num}_REM.pdf"
+            dl_start = time.time()
+            success = _download_pdf(rem_doc["download_url"], rem_path)
+            api_calls.append({
+                "call": f"download_pdf({app_num}_REM)",
+                "duration_s": round(time.time() - dl_start, 3),
+                "cached": rem_path.exists() and (time.time() - dl_start) < 0.1,
+            })
+            if success:
+                remarks_text = _ocr_pdf(rem_path)
+
+        response_date = ""
+        if clm_docs:
+            response_date = (clm_docs[-1].get("date", "") or "")[:10]
+        elif rem_docs:
+            response_date = (rem_docs[-1].get("date", "") or "")[:10]
 
         plays.append({
             "application_number": app_num,
             "title": app.get("title", ""),
             "bases_overcome": sorted(per_app_bases.get(app_num, [])),
+            "claims_text": claims_text,
             "remarks_text": remarks_text,
-            "status": "ok",
-            "rem_pages": rem_doc.get("page_count", "?"),
-            "rem_date": (rem_doc.get("date", "") or "")[:10],
+            "status": "ok" if (claims_text or remarks_text) else "ocr_failed",
+            "response_date": response_date,
         })
 
     # Group by rejection basis
     plays_by_basis: dict[str, list] = defaultdict(list)
     for p in plays:
-        if p["remarks_text"] and p["status"] == "ok":
+        if p["status"] == "ok" and (p.get("claims_text") or p.get("remarks_text")):
             for basis in p.get("bases_overcome", []):
                 plays_by_basis[basis].append({
                     "application_number": p["application_number"],
                     "title": p["title"],
-                    "remarks_excerpt": p["remarks_text"][:3000],
-                    "rem_date": p.get("rem_date", ""),
+                    "claims_text": p.get("claims_text", "")[:5000] if p.get("claims_text") else None,
+                    "remarks_excerpt": p.get("remarks_text", "")[:3000] if p.get("remarks_text") else None,
+                    "response_date": p.get("response_date", ""),
                 })
 
     canonical_call = f"download+OCR winning responses for {total} allowed apps"
