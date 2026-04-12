@@ -30,6 +30,7 @@ from scripts.appeal_posture import fetch_appeal_posture
 from scripts.rejection_fingerprint import fetch_rejection_fingerprint
 from scripts.citation_fingerprint import fetch_citation_fingerprint
 from scripts.disposition_stats import compute_disposition_stats
+from scripts.winning_patterns import fetch_winning_patterns
 from scripts.confidence import compute_confidence
 
 
@@ -416,6 +417,18 @@ def profile_examiner(
     # §4 Disposition Stats — computed from the assembled profile dict
     # (reads apps + rejection_fingerprint, no new API calls).
     profile["disposition_stats"] = compute_disposition_stats(profile)
+
+    # Winning Patterns — what applicants did to get allowed. Only fetches
+    # file wrapper documents for ALLOWED apps (not the full docket), so
+    # cost is proportional to the allowance rate. For LABOGIN (5 allowed
+    # of 108), that's ~5 extra API calls.
+    winning = fetch_winning_patterns(all_apps, rejection_fingerprint, verbose=True)
+    api_calls.extend(winning.get("api_calls", []))
+    profile["winning_patterns"] = winning
+    # Update api call count since we added more calls after initial profile build
+    profile["_meta"]["api_calls"] = api_calls
+    profile["_meta"]["total_api_calls"] = len(api_calls)
+    profile["_meta"]["total_duration_seconds"] = round(time.time() - start_time, 3)
 
     # §7 Confidence & Data Quality — red flags and overall confidence
     # assessment. Computed last since it reads from all other modules.
