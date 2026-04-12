@@ -215,6 +215,7 @@ def fetch_rejection_fingerprint(apps: list, verbose: bool = False) -> dict:
         "total_apps_processed": total_apps,
         "total_apps_with_rejections": len(apps_with_rejections),
         "total_rejections": total_rejections,
+        "total_oas": sum(per_app_oa_count.values()),
         "rejections_by_basis": _provenance(
             value=dict(basis_counts),
             source_apps=sorted(apps_with_rejections),
