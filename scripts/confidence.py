@@ -150,8 +150,23 @@ def compute_confidence(profile: dict) -> dict:
         })
 
     # ── Data freshness ────────────────────────────────────────────
+    # Use the examiner's most recent ACTIVITY date (latest rejection
+    # submissionDate from the DSAPI), not the latest filing date.
+    # Filing date is when the applicant filed — an app filed in 2024
+    # can have an OA mailed in 2026. The rejection trend_by_year is
+    # the real indicator of whether the examiner is currently active.
     latest_filing = eff.get("to", "")
     data_freshness = None
+
+    # Check rejection trend for recent activity
+    rej_trend = rf.get("trend_by_year", {}).get("value", {})
+    current_year = str(datetime.now(timezone.utc).year)
+    last_year = str(datetime.now(timezone.utc).year - 1)
+    has_recent_rejections = (
+        rej_trend.get(current_year, 0) > 0
+        or rej_trend.get(last_year, 0) > 0
+    )
+
     if latest_filing:
         try:
             latest = datetime.fromisoformat(latest_filing)
@@ -163,7 +178,10 @@ def compute_confidence(profile: dict) -> dict:
                 "age_days": age_days,
                 "pretty": eff.get("pretty_to", latest_filing),
             }
-            if age_days > 365:
+            # Only flag staleness if there are ALSO no recent rejections.
+            # An examiner with old filing dates but current-year rejections
+            # is clearly active — just working on older apps.
+            if age_days > 365 and not has_recent_rejections:
                 red_flags.append({
                     "flag": "stale_data",
                     "severity": "medium",
@@ -171,8 +189,9 @@ def compute_confidence(profile: dict) -> dict:
                     "description": (
                         f"Most recent filing in the docket is from "
                         f"{eff.get('pretty_to', latest_filing)} "
-                        f"({age_days} days ago). The examiner may have "
-                        f"changed behavior or been reassigned since then."
+                        f"({age_days} days ago) and no recent rejection "
+                        f"activity found. The examiner may have changed "
+                        f"behavior or been reassigned since then."
                     ),
                 })
         except (ValueError, TypeError):
