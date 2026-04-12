@@ -36,7 +36,9 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.uspto.download_documents import _parse_doc, fetch_all_documents
+from scripts.uspto.office_actions_search import search_rejections
 from scripts.uspto.uspto_client import get_client
+from scripts.rejection_fingerprint import _extract_rejection_bases
 
 # Lazy imports for OCR (not everyone will have these installed)
 _pdf2image = None
@@ -88,30 +90,53 @@ def _download_pdf(url: str, dest: Path) -> bool:
         return False
 
 
-def _ocr_pdf(pdf_path: Path) -> str:
-    """Extract text from a PDF via OCR. Returns concatenated text.
+def _pdf_to_images_base64(pdf_path: Path, max_pages: int = 3, dpi: int = 150) -> list:
+    """Convert a PDF's first N pages to base64-encoded JPEG images.
 
-    Uses Tesseract's best LSTM engine (--oem 3) at 400 DPI with
-    grayscale preprocessing for better accuracy on USPTO scans.
+    Returns a list of base64 strings (without the data URI prefix).
+    The dashboard template wraps these in <img> tags with data URIs.
+
+    Using images instead of OCR gives the attorney the exact document
+    as filed — zero OCR quality issues. 150 DPI is readable on screen
+    while keeping file size manageable (~80-120 KB per page).
     """
+    _ensure_ocr_deps()
+    import io
+    import base64
+
+    try:
+        images = _pdf2image.convert_from_path(
+            str(pdf_path), dpi=dpi, first_page=1,
+            last_page=max_pages,
+        )
+    except Exception:
+        return []
+
+    result = []
+    for img in images:
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=75)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        result.append(b64)
+    return result
+
+
+def _ocr_pdf(pdf_path: Path) -> str:
+    """Extract text from a PDF via OCR. Used as fallback/supplement."""
     _ensure_ocr_deps()
     try:
         images = _pdf2image.convert_from_path(str(pdf_path), dpi=400, grayscale=True)
     except Exception as e:
         return f"[PDF conversion failed: {e}]"
-
-    # Tesseract config: LSTM engine, assume uniform block of text
     tess_config = "--oem 3 --psm 6"
-
     texts = []
     for img in images:
         try:
             text = _pytesseract.image_to_string(img, config=tess_config)
             if text:
                 texts.append(text.strip())
-        except Exception as e:
-            texts.append(f"[OCR failed on page: {e}]")
-
+        except Exception:
+            pass
     return "\n\n".join(texts)
 
 
@@ -189,102 +214,136 @@ def fetch_verbatim_plays(
         parsed = [_parse_doc(d) for d in raw_docs]
         parsed.sort(key=lambda d: d.get("date", "") or "")
 
-        # Find last rejection and NOA
-        last_rej_idx = None
-        noa_idx = None
-        for i, d in enumerate(parsed):
-            if d["code"] in _REJECTION_CODES:
-                last_rej_idx = i
+        # ── Build per-OA rejection basis timeline from DSAPI ─────
+        # This tells us which §-bases were asserted on each OA, so we
+        # can find the TRANSITION POINT where each basis was dropped.
+        try:
+            rej_resp = search_rejections(application_number=app_num, rows=100)
+            rej_docs = rej_resp.get("response", {}).get("docs", []) if isinstance(rej_resp, dict) else []
+        except Exception:
+            rej_docs = []
+
+        api_calls.append({"call": f"search_rejections({app_num})", "returned": len(rej_docs)})
+
+        # Group rejection records by submissionDate → set of bases per OA
+        oa_basis_map: dict[str, set] = defaultdict(set)
+        for rd in rej_docs:
+            sd = (rd.get("submissionDate", "") or "")[:10]
+            if sd:
+                for b in _extract_rejection_bases(rd):
+                    oa_basis_map[sd].add(b)
+
+        oa_dates = sorted(oa_basis_map.keys())
+
+        # Find the NOA in the file wrapper
+        noa_date = None
+        for d in parsed:
             if d["code"] in _ALLOWANCE_CODES:
-                noa_idx = i
+                noa_date = (d.get("date", "") or "")[:10]
 
-        if last_rej_idx is None or noa_idx is None or noa_idx <= last_rej_idx:
-            # No clear rejection→allowance sequence (first-action allowance
-            # or unusual prosecution history). Skip.
+        if not oa_dates or not noa_date:
             plays.append({
                 "application_number": app_num,
                 "title": app.get("title", ""),
-                "bases_overcome": sorted(per_app_bases.get(app_num, [])),
-                "remarks_text": None,
-                "status": "no_rejection_sequence",
+                "basis_amendments": {},
+                "status": "no_rejection_data",
             })
             continue
 
-        # Find the REM and CLM documents between last rejection and NOA
-        between = parsed[last_rej_idx + 1:noa_idx]
-        rem_docs = [d for d in between if d["code"] in _RESPONSE_CODES and d["download_url"]]
-        clm_docs = [d for d in between if d["code"] in _CLAIMS_CODES and d["download_url"]]
+        # ── For each basis, find the overcoming response ──────────
+        # The overcoming response for a given basis is the CLM document
+        # filed between:
+        #   (a) the LAST OA that had this basis, and
+        #   (b) the FIRST OA that DOESN'T have this basis
+        #       (or the NOA if the basis persisted through all OAs)
+        all_bases = set()
+        for bases in oa_basis_map.values():
+            all_bases |= bases
 
-        if not rem_docs and not clm_docs:
-            plays.append({
-                "application_number": app_num,
-                "title": app.get("title", ""),
-                "bases_overcome": sorted(per_app_bases.get(app_num, [])),
-                "claims_text": None,
-                "remarks_text": None,
-                "status": "no_response_documents",
-            })
-            continue
+        basis_amendments: dict[str, dict] = {}
+        for basis in sorted(all_bases):
+            # Find the last OA that asserted this basis
+            last_oa_with = None
+            for d in oa_dates:
+                if basis in oa_basis_map[d]:
+                    last_oa_with = d
 
-        # Download and OCR the CLM (claims) document — this is the
-        # primary deliverable: the actual claim language that was allowed
-        claims_text = None
-        if clm_docs:
-            clm_doc = clm_docs[-1]
-            clm_path = _CACHE_DIR / f"{app_num}_CLM.pdf"
+            # Find the first OA AFTER last_oa_with that doesn't have it
+            first_oa_without = None
+            past_last = False
+            for d in oa_dates:
+                if d == last_oa_with:
+                    past_last = True
+                    continue
+                if past_last and basis not in oa_basis_map[d]:
+                    first_oa_without = d
+                    break
+
+            # The overcoming response window:
+            window_start = last_oa_with
+            window_end = first_oa_without or noa_date
+
+            # Find CLM documents in the file wrapper within this window
+            clm_candidates = []
+            for d in parsed:
+                d_date = (d.get("date", "") or "")[:10]
+                if d_date and d_date > window_start and d_date <= window_end:
+                    if d["code"] in _CLAIMS_CODES and d["download_url"]:
+                        clm_candidates.append(d)
+
+            if not clm_candidates:
+                basis_amendments[basis] = {
+                    "status": "no_clm_found",
+                    "window": f"{window_start} → {window_end}",
+                }
+                continue
+
+            # Download the CLM and convert to page images
+            clm_doc = clm_candidates[0]  # earliest CLM in the window
+            clm_path = _CACHE_DIR / f"{app_num}_CLM_{basis}.pdf"
+
             dl_start = time.time()
             success = _download_pdf(clm_doc["download_url"], clm_path)
             api_calls.append({
-                "call": f"download_pdf({app_num}_CLM)",
+                "call": f"download_pdf({app_num}_CLM_§{basis})",
                 "duration_s": round(time.time() - dl_start, 3),
-                "cached": clm_path.exists() and (time.time() - dl_start) < 0.1,
             })
-            if success:
-                claims_text = _ocr_pdf(clm_path)
 
-        # Download and OCR the REM (remarks) document — the applicant's
-        # explanation of what was changed and why
-        remarks_text = None
-        if rem_docs:
-            rem_doc = rem_docs[-1]
-            rem_path = _CACHE_DIR / f"{app_num}_REM.pdf"
-            dl_start = time.time()
-            success = _download_pdf(rem_doc["download_url"], rem_path)
-            api_calls.append({
-                "call": f"download_pdf({app_num}_REM)",
-                "duration_s": round(time.time() - dl_start, 3),
-                "cached": rem_path.exists() and (time.time() - dl_start) < 0.1,
-            })
-            if success:
-                remarks_text = _ocr_pdf(rem_path)
+            if not success:
+                basis_amendments[basis] = {"status": "download_failed"}
+                continue
 
-        response_date = ""
-        if clm_docs:
-            response_date = (clm_docs[-1].get("date", "") or "")[:10]
-        elif rem_docs:
-            response_date = (rem_docs[-1].get("date", "") or "")[:10]
+            page_images = _pdf_to_images_base64(clm_path, max_pages=4, dpi=150)
+
+            basis_amendments[basis] = {
+                "status": "ok",
+                "clm_date": (clm_doc.get("date", "") or "")[:10],
+                "window": f"{window_start} → {window_end}",
+                "page_images": page_images,
+                "page_count": len(page_images),
+            }
 
         plays.append({
             "application_number": app_num,
             "title": app.get("title", ""),
-            "bases_overcome": sorted(per_app_bases.get(app_num, [])),
-            "claims_text": claims_text,
-            "remarks_text": remarks_text,
-            "status": "ok" if (claims_text or remarks_text) else "ocr_failed",
-            "response_date": response_date,
+            "basis_amendments": basis_amendments,
+            "status": "ok" if any(
+                ba.get("status") == "ok" for ba in basis_amendments.values()
+            ) else "no_amendments_found",
         })
 
-    # Group by rejection basis
+    # Group by rejection basis for the dashboard
     plays_by_basis: dict[str, list] = defaultdict(list)
     for p in plays:
-        if p["status"] == "ok" and (p.get("claims_text") or p.get("remarks_text")):
-            for basis in p.get("bases_overcome", []):
+        for basis, ba in p.get("basis_amendments", {}).items():
+            if ba.get("status") == "ok" and ba.get("page_images"):
                 plays_by_basis[basis].append({
                     "application_number": p["application_number"],
                     "title": p["title"],
-                    "claims_text": p.get("claims_text", "")[:5000] if p.get("claims_text") else None,
-                    "remarks_excerpt": p.get("remarks_text", "")[:3000] if p.get("remarks_text") else None,
-                    "response_date": p.get("response_date", ""),
+                    "clm_date": ba.get("clm_date", ""),
+                    "window": ba.get("window", ""),
+                    "page_images": ba["page_images"],
+                    "page_count": ba["page_count"],
                 })
 
     canonical_call = f"download+OCR winning responses for {total} allowed apps"
