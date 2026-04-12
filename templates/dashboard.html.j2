@@ -556,6 +556,82 @@
     </div>
 
     {# ──────────────────────────────────────────────────────────── #}
+    {#  §2 Citation Fingerprint — top references + kryptonite       #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% set cf = profile.citation_fingerprint %}
+    {% if cf and cf.total_citations > 0 %}
+    <div class="card full-width">
+      <h2>Top-Cited References &nbsp;·&nbsp; {{ cf.unique_references }} unique across {{ cf.total_apps_with_citations }} apps</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Apps</th>
+            <th>Basis</th>
+            <th>Outcome Profile</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ref in cf.top_references.value[:15] %}
+          <tr>
+            <td>
+              <code style="font-size: 12px;">{{ ref.reference[:65] }}{% if ref.reference|length > 65 %}…{% endif %}</code>
+              {% if ref.reference in (cf.kryptonite.value | map(attribute='reference') | list) %}
+                <span class="badge badge-abandoned" style="margin-left: 8px;">Kryptonite</span>
+              {% elif ref.reference in (cf.paper_tigers.value | map(attribute='reference') | list) %}
+                <span class="badge badge-allowed" style="margin-left: 8px;">Paper Tiger</span>
+              {% endif %}
+            </td>
+            <td style="font-variant-numeric: tabular-nums; font-weight: 600;">{{ ref.app_count }}</td>
+            <td>
+              {% for basis, count in ref.legal_sections.items() %}
+                <span style="color: var(--text-muted); font-size: 12px;">§{{ basis }}{% if not loop.last %}, {% endif %}</span>
+              {% endfor %}
+            </td>
+            <td>
+              {% if ref.app_statuses.get('allowed', 0) > 0 %}
+                <span class="badge badge-allowed" style="font-size: 10px;">{{ ref.app_statuses.allowed }} allowed</span>
+              {% endif %}
+              {% if ref.app_statuses.get('abandoned', 0) > 0 %}
+                <span class="badge badge-abandoned" style="font-size: 10px;">{{ ref.app_statuses.abandoned }} abandoned</span>
+              {% endif %}
+              {% if ref.app_statuses.get('pending', 0) > 0 %}
+                <span class="badge badge-pending" style="font-size: 10px;">{{ ref.app_statuses.pending }} pending</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if cf.kryptonite.value or cf.paper_tigers.value %}
+      <div style="margin-top: 16px; display: flex; gap: 24px; font-size: 13px;">
+        {% if cf.kryptonite.value %}
+        <div>
+          <span class="badge badge-abandoned">Kryptonite</span> — cited in {{ cf.kryptonite.value | length }} ref{{ 's' if cf.kryptonite.value | length != 1 }} where every app was abandoned. This examiner's go-to references that applicants never overcame.
+        </div>
+        {% endif %}
+        {% if cf.paper_tigers.value %}
+        <div>
+          <span class="badge badge-allowed">Paper Tiger</span> — cited in {{ cf.paper_tigers.value | length }} ref{{ 's' if cf.paper_tigers.value | length != 1 }} where every app was allowed. Cited often but never blocked an allowance.
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+      <details>
+        <summary>Why this</summary>
+        <dl class="reasoning">
+          <dt>What this shows</dt>
+          <dd>{{ cf.top_references.threshold }}</dd>
+          <dt>Kryptonite threshold</dt>
+          <dd>{{ cf.kryptonite.threshold }}</dd>
+          <dt>Paper tiger threshold</dt>
+          <dd>{{ cf.paper_tigers.threshold }}</dd>
+        </dl>
+      </details>
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
     {#  Recent applications table                                   #}
     {# ──────────────────────────────────────────────────────────── #}
     <div class="card">
