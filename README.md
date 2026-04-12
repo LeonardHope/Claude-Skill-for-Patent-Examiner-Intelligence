@@ -1,27 +1,18 @@
 # Patent Examiner Intelligence
 
-*A Claude skill for patent attorneys.*
+Patent Examiner Intelligence builds a comprehensive, data-driven profile of any USPTO patent examiner using their publicly available examination history. It surfaces the patterns that matter for prosecution strategy — rejection tendencies, citation behavior, allowance rates, appeal outcomes — and delivers them as an interactive dashboard that an attorney can act on immediately.
 
-Produces deep, evidence-grounded profiles of USPTO patent examiners — tailored to a specific application when claims are available — to support response drafting, interview preparation, and appeal/RCE decisions.
+Every insight is backed by verifiable data from the USPTO's public APIs, with full provenance one click away.
 
 ## Status
 
-**V1 in active development.** Core profile pipeline is operational: context resolution, rejection fingerprint, citation fingerprint, disposition stats, appeal posture, and the standalone HTML dashboard are all built and tested against live USPTO data. Remaining for full V1: tells extraction, twin-case matching, confidence flags, Action Kits, and the Markdown chat headline renderer.
+**V1 in active development.** The core profile pipeline is operational and tested against live USPTO data. See the [current module status](#whats-in-the-profile-today) below.
 
-See [`DESIGN.md`](./DESIGN.md) for the full architectural specification, and [`SKILL.md`](./SKILL.md) for the Claude routing brain.
+## The problem it solves
 
-## What it does
+Before drafting a response or walking into an examiner interview, an attorney needs to understand who they're dealing with. The examiner's track record — what they reject, what references they reach for, how often they allow, whether appeals succeed — is all public data. But assembling it manually from USPTO sources takes hours, and existing analytics tools stop at surface-level statistics.
 
-Most "examiner analytics" tools stop at descriptive dashboards of raw numbers — rejection rates, citation counts, allowance percentages. This skill pushes further: it gives an attorney **decision-grade information based on verifiable data about an examiner's examination history**, with explicit recommendations and the supporting evidence visible alongside every call.
-
-For an attorney drafting a response or preparing for an interview, the questions that actually matter are:
-
-- Which of her references are weak, and which never get overcome?
-- What amendments have actually worked on this examiner in cases like mine?
-- Is an interview worth the time, and what should I lead with?
-- Should I appeal, file an RCE, amend, or continue?
-
-This skill answers those questions by mining the examiner's full prosecution record from public USPTO data.
+This tool does the assembly automatically and goes further: it classifies which references the examiner has never been overcome on, which ones have never blocked an allowance, how many office actions it typically takes to get to allowance, and whether the examiner's PTAB appeal record suggests an appeal is worth pursuing. Every number links back to the underlying cases so the attorney can verify any claim the tool makes.
 
 ## What's in the profile today
 
