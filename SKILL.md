@@ -180,42 +180,128 @@ Claude does the qualitative reasoning.
   generated narrative content and produces the Markdown chat headline
   and the HTML dashboard.
 
-## What's NOT in V1 thin slice yet
+## What's built vs. what's still coming
 
-Do not promise these to the user — they are design-complete but not yet
-built. If the user asks for any of them, say "that's in the full V1 but
-not yet wired up" and offer the thin-slice profile instead.
+**Built and operational (produce data in the profile dict):**
+- §1 Rejection Fingerprint — rejection type distribution, multi-basis
+  stacking rate, first-action basis distribution, trend by year
+- §2 Citation Fingerprint — top-cited refs, kryptonite, paper tigers
+- §4 Disposition Stats — allowance/abandonment rates, first-action
+  allowance, actions-to-allowance histogram
+- §5 Appeal Posture — PTAB decisions joined by app number
+- §7 Confidence & Data Quality — red flags, overall confidence level
+- Winning Patterns — what worked to get allowed (prosecution sequence)
+- Markdown chat headline (`format_profile.py`)
+- Standalone HTML dashboard with charts, drill-down, download buttons
 
-- **Rejection fingerprint** (§1) — rejection type distribution, signature
-  move, trend over time
-- **Citation behavior** (§2) — top-cited refs, kryptonite, paper tigers
-- **Tells** (§3) — phrases preceding allowance vs. final rejection
-- **Full disposition and timing** (§4) — histogram of actions-to-allowance,
-  RCE/abandonment/appeal rates, AFCP behavior, continuation treatment
-- **Appeal posture** (§5) — PTAB reversal rate via `ptab_search`
-- **Your case specifically** (§6) — twin-case matching, predicted
-  rejection, recommended response pattern, implicit allowance standard
-- **Confidence and data quality** (§7) — per-insight confidence tiers,
-  red flags, SPE shadow detection, workload estimate
-- **Action Kits** — Interview / Response / Strategic / Expectations
-  tactical playbooks
-- **Short Version** — the three-paragraph prescriptive summary at the top
+**Not yet built (Claude should not promise these):**
+- §3 Tells — phrases preceding allowance vs. final rejection (see
+  prompt template below for how Claude extracts these in conversation)
+- §6 Twin-case matching — structurally-closest cases to the user's
+  claims (needs claim text as input)
+- Action Kits — Interview / Response / Strategic / Expectations
+  tactical playbooks (see prompt templates below)
 
-## Future prompt templates (placeholders)
+## Prompt templates for Claude-in-conversation tasks
 
-When the full insight taxonomy lands, this section will contain the
-prompts that guide Claude through each qualitative analysis task:
+These prompts guide Claude through the qualitative analysis that
+Python doesn't do. Claude reads the profile dict's raw material and
+produces the synthesis. The data layer provides the facts; Claude
+provides the judgment.
 
-- `PROMPT_SHORT_VERSION` — how to synthesize the three-paragraph headline
-- `PROMPT_TELLS_EXTRACTION` — how to mine tells from raw OA text
-- `PROMPT_TWIN_CASE_NARRATIVE` — how to write the twin-case gallery copy
-- `PROMPT_INTERVIEW_KIT` — how to populate the Interview Kit cards
-- `PROMPT_RESPONSE_KIT` — how to populate the Response Kit cards
-- `PROMPT_STRATEGIC_KIT` — how to populate the Strategic Kit cards
-- `PROMPT_EXPECTATIONS_KIT` — how to populate the Expectations Kit cards
+### PROMPT: Short Version (use when rendering the chat headline)
 
-For now, do not attempt to render these sections — the data layer does
-not yet produce the raw material they would operate on.
+Read the profile dict and produce a three-paragraph prescriptive
+summary following this structure:
+
+**Paragraph 1 — Who they are:**
+State the examiner's name, art unit, sample size, effective date
+range, and overall confidence level. Give the headline number
+(allowance rate) with context ("below/above average" if you have an
+AU comparison). State the dominant rejection basis.
+
+**Paragraph 2 — What works / what doesn't:**
+Pull from `winning_patterns.primary_pattern_distribution`. State the
+primary winning move, the interview rate in allowed cases, and whether
+claim changes were required. Use the format: "**What works:** [pattern]
+([N] of [M] allowed). **What doesn't:** [anti-pattern]." Use real
+numbers, not vague language.
+
+**Paragraph 3 — What to do next:**
+Based on the user's current situation (response drafting? interview
+prep? strategic decision?), give a specific one-sentence recommendation
+with the supporting number. E.g., "**Schedule an interview** — her
+post-interview allowance rate is 67% vs. 43% paper-only."
+
+### PROMPT: Tells extraction (§3)
+
+When the user asks about an examiner's language patterns or "tells,"
+look at the `rejection_fingerprint.rejections_by_basis` data and the
+profile's OA text (if the user pastes an OA or references one). Then:
+
+1. Identify phrases the examiner uses repeatedly across OAs that
+   signal the rejection is softening vs. hardening
+2. Note any distinctive framing — e.g., does the examiner use
+   "significantly more" language for §101, or "motivated to combine"
+   vs. "would have been obvious" for §103?
+3. Flag any language that historically preceded an allowance in this
+   examiner's docket
+
+This is qualitative work that requires Claude's judgment. The data
+layer provides the rejection records and their basis codes; Claude
+reads the actual OA text and does the linguistic analysis.
+
+### PROMPT: Action Kit — Interview
+
+When the user is preparing for an examiner interview, produce the
+Interview Kit using data from the profile dict:
+
+- **Lead with:** The rejection basis where the examiner is weakest
+  (check `appeal_posture` — any reversals? On which grounds?)
+- **Likely concessions:** From `winning_patterns`, what has worked
+  in similar cases? If interviews appear in the winning patterns,
+  what did the applicant propose?
+- **Don't raise:** From `rejection_fingerprint`, which basis has the
+  highest final-rejection rate? If §112 leads to finals more than
+  §103, save §112 for the written response.
+- **Her interview style:** From `winning_patterns.interview_rate_in_allowed`
+  — is this examiner high-value for interviews or not?
+
+### PROMPT: Action Kit — Response
+
+When the user is drafting a response to an OA from this examiner:
+
+- **Opening amendment:** From `winning_patterns`, what's the primary
+  winning move? If "amendment" is dominant, recommend amending.
+- **Fallback:** If "after-final amendment" appears in patterns, note
+  that this examiner accepts after-final responses.
+- **Arguments to deploy:** From the rejection basis distribution,
+  which basis is weakest in the docket (lowest count)?
+- **Arguments to skip:** If `winning_patterns.claims_change_rate` is
+  high (>70%), argument-only doesn't work — don't waste the attorney's
+  time on argument-only responses.
+
+### PROMPT: Action Kit — Strategic
+
+When the user is deciding between appeal, RCE, or continuation:
+
+- **Appeal odds:** From `appeal_posture` — reversal rate + grounds.
+  If rate > 40% on the relevant basis, appeal may be worth it.
+- **RCE behavior:** From `winning_patterns`, does RCE appear? If
+  "RCE + amendment" is a winning pattern, RCE is productive.
+- **Continuation:** From `disposition_stats`, are there continuation
+  cases in the docket? How do they fare?
+
+### PROMPT: Action Kit — Expectations
+
+When the user has a newly-assigned examiner (no OA yet):
+
+- **Likely first action:** From `rejection_fingerprint.first_action_basis_distribution`,
+  what basis does the examiner lead with?
+- **Brace for:** From the multi-basis stacking rate — if 100%, expect
+  stacked rejections.
+- **Whether to pre-plan an interview:** From `winning_patterns.interview_rate_in_allowed`
+  — if > 30%, worth scheduling proactively.
 
 ## Error handling
 

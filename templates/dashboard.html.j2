@@ -541,6 +541,43 @@
     {% endif %}
 
     {# ──────────────────────────────────────────────────────────── #}
+    {#  Action Kits — data-driven recommendations                   #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.action_kits %}
+    {% set kits = profile.action_kits %}
+    <div class="grid">
+      {% for kit_name, kit_label, kit_icon in [
+        ('response_kit', 'Response Strategy', '&#9998;'),
+        ('interview_kit', 'Interview Value', '&#128172;'),
+        ('strategic_kit', 'Appeal / RCE Strategy', '&#9878;'),
+        ('expectations_kit', 'What to Expect', '&#128161;')
+      ] %}
+      {% set recs = kits.get(kit_name, []) %}
+      {% if recs %}
+      <div class="card">
+        <h2>{{ kit_icon|safe }} {{ kit_label }}</h2>
+        {% for rec in recs %}
+        <div style="margin-bottom: 16px; padding-bottom: 16px; {% if not loop.last %}border-bottom: 1px solid var(--border);{% endif %}">
+          <div style="font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.4; margin-bottom: 6px;">
+            {{ rec.recommendation }}
+          </div>
+          <div style="font-size: 14px; color: var(--text-muted); line-height: 1.5;">
+            {{ rec.evidence }}
+          </div>
+          <div style="margin-top: 6px;">
+            <span class="badge {% if rec.confidence == 'high' %}badge-allowed{% elif rec.confidence == 'medium' %}badge-pending{% else %}badge-other{% endif %}" style="font-size: 10px;">
+              {{ rec.confidence }} confidence
+            </span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
     {#  Charts grid: status breakdown + filings by year             #}
     {# ──────────────────────────────────────────────────────────── #}
     <div class="grid">

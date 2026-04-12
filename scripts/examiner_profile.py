@@ -31,6 +31,7 @@ from scripts.rejection_fingerprint import fetch_rejection_fingerprint
 from scripts.citation_fingerprint import fetch_citation_fingerprint
 from scripts.disposition_stats import compute_disposition_stats
 from scripts.winning_patterns import fetch_winning_patterns
+from scripts.action_kits import generate_action_kits
 from scripts.confidence import compute_confidence
 
 
@@ -429,6 +430,10 @@ def profile_examiner(
     profile["_meta"]["api_calls"] = api_calls
     profile["_meta"]["total_api_calls"] = len(api_calls)
     profile["_meta"]["total_duration_seconds"] = round(time.time() - start_time, 3)
+
+    # Action Kits — data-driven recommendations from the profile data.
+    # Always available in the dashboard even when emailed to non-Claude users.
+    profile["action_kits"] = generate_action_kits(profile)
 
     # §7 Confidence & Data Quality — red flags and overall confidence
     # assessment. Computed last since it reads from all other modules.
