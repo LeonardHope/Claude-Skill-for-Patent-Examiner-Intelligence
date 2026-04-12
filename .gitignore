@@ -24,6 +24,7 @@ dist/
 # Project-specific
 cache/
 output/
+Sample Case/
 
 # IDE
 .vscode/
