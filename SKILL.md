@@ -1,9 +1,9 @@
 ---
-name: examiner-profile
+name: patent-examiner-intelligence
 description: Build deep, opinionated profiles of USPTO patent examiners from their public examination history. Use when the user asks to profile an examiner, analyze an examiner, prepare for an examiner interview, draft a response against a specific examiner, decide on appeal-vs-RCE-vs-continuation with a specific examiner, or understand an examiner who has just been assigned. Produces a Markdown chat headline plus a standalone interactive HTML dashboard written to disk.
 ---
 
-# Examiner Profile Skill
+# Patent Examiner Intelligence
 
 > **Status:** V1 **thin slice** — only the data-layer skeleton, a coarse
 > status-bucket breakdown, and a minimal dashboard are wired up. Deep

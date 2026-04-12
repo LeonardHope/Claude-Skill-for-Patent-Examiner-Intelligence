@@ -1,4 +1,4 @@
-# Examiner Profile Skill — Design Document
+# Patent Examiner Intelligence — Design Document
 
 **Status:** Design phase, pre-build. All design questions resolved. Ready to begin V1 scaffold.
 
@@ -149,7 +149,7 @@ The chain is necessarily: `search_by_examiner` (with art unit + date filter via 
 ## Skill Layout
 
 ```
-Examiner Profile Claude Skill/
+Claude-Skill-for-Patent-Examiner-Intelligence/
   SKILL.md                     # routing brain — trigger patterns, decision matrix
   CLAUDE.md                    # dev guidance
   README.md
@@ -487,7 +487,7 @@ That concept was progressively refined through several real objections:
 3. **There's no good reason to search prior art in response to examiner assignment.** The examiner does their own search; pre-empting creates Rule 56 exposure with no client benefit.
 4. **The valuable piece was always the examiner preparation, not the prior art surveillance.** On-demand beats nightly, and the examiner's own public record is enough for the insights that matter.
 
-The Dreaming Portfolio concept isn't dead — this Examiner Profile Skill is one discrete tool peeled off from it. The **Continuation strategy optimizer** is the other piece worth revisiting later as its own skill.
+The Dreaming Portfolio concept isn't dead — Patent Examiner Intelligence is one discrete tool peeled off from it. The **Continuation strategy optimizer** is the other piece worth revisiting later as its own skill.
 
 The other Dreaming Portfolio ideas (case law monitoring, amendment pathfinding, portfolio-internal dynamics, deadline watcher) were cut from this skill's orbit because they're not examiner-focused. **This tool's job is to give the attorney decision-grade information based on verifiable data about an examiner's examination history — nothing else.** Anything that doesn't draw from that specific data source belongs in a different skill.
 

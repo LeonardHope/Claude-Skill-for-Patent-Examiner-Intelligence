@@ -1,6 +1,8 @@
-# Examiner Profile
+# Patent Examiner Intelligence
 
-A Claude skill that produces deep, opinionated profiles of USPTO patent examiners — tailored to a specific application when claims are available — to support response drafting, interview preparation, and appeal/RCE decisions.
+*A Claude skill for patent attorneys.*
+
+Produces deep, opinionated profiles of USPTO patent examiners — tailored to a specific application when claims are available — to support response drafting, interview preparation, and appeal/RCE decisions.
 
 ## Status
 

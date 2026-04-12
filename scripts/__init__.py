@@ -1,4 +1,4 @@
-"""Examiner Profile Claude Skill - Python scripts.
+"""Patent Examiner Intelligence - Python scripts.
 
 Contains:
 - ``uspto/`` - vendored USPTO ODP API client scripts (see VENDORED.md)
