@@ -32,6 +32,7 @@ from scripts.citation_fingerprint import fetch_citation_fingerprint
 from scripts.disposition_stats import compute_disposition_stats
 from scripts.winning_patterns import fetch_winning_patterns
 from scripts.action_kits import generate_action_kits
+from scripts.synthesis_101 import synthesize_101_patterns
 from scripts.verbatim_plays import fetch_verbatim_plays
 from scripts.claim_comparator import find_twin_cases
 from scripts.confidence import compute_confidence
@@ -467,6 +468,15 @@ def profile_examiner(
     profile["_meta"]["api_calls"] = api_calls
     profile["_meta"]["total_api_calls"] = len(api_calls)
     profile["_meta"]["total_duration_seconds"] = round(time.time() - start_time, 3)
+
+    # §101 Synthesis — extract claim 1 text from each §101-overcoming
+    # amendment so the attorney can see the structural pattern across
+    # successful cases. This is the foundation for Claude's amendment
+    # suggestions when invoked in conversation.
+    if profile.get("verbatim_plays"):
+        profile["synthesis_101"] = synthesize_101_patterns(profile["verbatim_plays"])
+    else:
+        profile["synthesis_101"] = None
 
     # Action Kits — data-driven recommendations from the profile data.
     # Always available in the dashboard even when emailed to non-Claude users.
