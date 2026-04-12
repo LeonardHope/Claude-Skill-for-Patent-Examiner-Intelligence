@@ -28,6 +28,7 @@ from scripts.uspto.patent_search import search_patents
 from scripts import cache
 from scripts.appeal_posture import fetch_appeal_posture
 from scripts.rejection_fingerprint import fetch_rejection_fingerprint
+from scripts.citation_fingerprint import fetch_citation_fingerprint
 from scripts.disposition_stats import compute_disposition_stats
 
 
@@ -325,6 +326,13 @@ def profile_examiner(
     rejection_fingerprint = fetch_rejection_fingerprint(all_apps, verbose=True)
     api_calls.extend(rejection_fingerprint.get("api_calls", []))
 
+    # §2 Citation Fingerprint — per-app iteration through the citations
+    # DSAPI. Similar latency profile to the rejection fingerprint (~1
+    # API call per app). Identifies top-cited references, kryptonite
+    # (never overcome), and paper tigers (never blocked allowance).
+    citation_fingerprint = fetch_citation_fingerprint(all_apps, verbose=True)
+    api_calls.extend(citation_fingerprint.get("api_calls", []))
+
     # Compute the EFFECTIVE data window from the filing dates in the docket.
     # This is the range the data actually covers, which can be narrower than
     # the requested window (e.g., a newer examiner whose earliest assignment
@@ -352,6 +360,7 @@ def profile_examiner(
         "apps": all_apps,
         "appeal_posture": appeal_posture,  # §5 — PTAB appeal decisions for this docket
         "rejection_fingerprint": rejection_fingerprint,  # §1 — per-app rejection analysis
+        "citation_fingerprint": citation_fingerprint,  # §2 — per-app citation analysis
         # §4 disposition_stats is computed AFTER the profile dict is built
         # (it reads from both apps and rejection_fingerprint). Placeholder
         # here; filled in below.
