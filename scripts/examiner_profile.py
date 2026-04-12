@@ -27,6 +27,7 @@ from scripts.uspto.patent_search import search_patents
 
 from scripts import cache
 from scripts.appeal_posture import fetch_appeal_posture
+from scripts.rejection_fingerprint import fetch_rejection_fingerprint
 
 
 # ── Provenance helpers ────────────────────────────────────────────────
@@ -316,6 +317,13 @@ def profile_examiner(
     appeal_posture = fetch_appeal_posture(all_apps)
     api_calls.extend(appeal_posture.get("api_calls", []))
 
+    # §1 Rejection Fingerprint — per-app iteration through the rejections
+    # DSAPI. This is the big latency driver — one API call per app in the
+    # docket, rate-limited to ~30/min. A 41-app docket takes ~60-90 seconds
+    # on a fresh run; cached profiles skip this entirely.
+    rejection_fingerprint = fetch_rejection_fingerprint(all_apps, verbose=True)
+    api_calls.extend(rejection_fingerprint.get("api_calls", []))
+
     # Compute the EFFECTIVE data window from the filing dates in the docket.
     # This is the range the data actually covers, which can be narrower than
     # the requested window (e.g., a newer examiner whose earliest assignment
@@ -342,6 +350,7 @@ def profile_examiner(
         "effective_date_range": effective_range,  # What the data actually covers
         "apps": all_apps,
         "appeal_posture": appeal_posture,  # §5 — PTAB appeal decisions for this docket
+        "rejection_fingerprint": rejection_fingerprint,  # §1 — per-app rejection analysis
         "metrics": {
             "sample_size": _provenance(
                 value=len(all_apps),

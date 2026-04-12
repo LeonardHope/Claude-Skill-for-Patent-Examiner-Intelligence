@@ -457,6 +457,48 @@
         </details>
       </div>
 
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  §1 Rejection Fingerprint — statutory basis distribution     #}
+      {# ──────────────────────────────────────────────────────────── #}
+      <div class="card">
+        <h2>Rejection Fingerprint</h2>
+        {% set rf = profile.rejection_fingerprint %}
+        {% if rf.total_rejections == 0 %}
+          <div class="appeal-empty">
+            <strong>No rejection data available.</strong><br>
+            Either no rejections have been recorded in the DSAPI for this
+            examiner's docket, or the data hasn't been indexed yet.
+          </div>
+        {% else %}
+          <div style="display: flex; gap: 32px; align-items: flex-start; margin-bottom: 16px;">
+            <div>
+              <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums;">{{ rf.total_rejections }}</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Rejection<br>Records</div>
+            </div>
+            <div>
+              <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums;">{{ rf.total_apps_with_rejections }}</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Apps with<br>Rejections</div>
+            </div>
+            <div>
+              <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums;">{{ (rf.multi_basis_rate.value * 100) | round(0) | int }}%</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Multi-basis<br>Rate</div>
+            </div>
+          </div>
+          <div id="chart-rejection" class="chart"></div>
+        {% endif %}
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>What this shows</dt>
+            <dd>{{ rf.rejections_by_basis.threshold }}</dd>
+            <dt>What would change it</dt>
+            <dd>{{ rf.rejections_by_basis.what_would_change_it }}</dd>
+            <dt>Source call</dt>
+            <dd><code>{{ rf.rejections_by_basis.source_calls[0] if rf.rejections_by_basis.source_calls else '(none)' }}</code></dd>
+          </dl>
+        </details>
+      </div>
+
       <div class="card">
         <h2>Cases Examined by Filing Year</h2>
         <div id="chart-filings" class="chart"></div>
@@ -592,6 +634,52 @@
         barMaxWidth: 44
       }]
     });
+
+    // ── Rejection fingerprint horizontal bar chart ────────────────
+    const rejEl = document.getElementById('chart-rejection');
+    if (rejEl && profileData.rejection_fingerprint) {
+      const rBasis = profileData.rejection_fingerprint.rejections_by_basis.value;
+      const basisOrder = ['103', '102', '101', '112', 'DP'];
+      const basisLabels = basisOrder.map(b => '§' + b);
+      const basisValues = basisOrder.map(b => rBasis[b] || 0);
+      const basisColors = {
+        '103': '#2563eb', '102': '#7c3aed', '101': '#dc2626',
+        '112': '#ea580c', 'DP': '#64748b'
+      };
+      const rejChart = echarts.init(rejEl);
+      rejChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: params => `${params[0].name}: <strong>${params[0].value}</strong> rejections`
+        },
+        grid: { left: 48, right: 24, top: 8, bottom: 24 },
+        xAxis: {
+          type: 'value',
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+          axisLabel: { color: '#64748b', fontSize: 12 }
+        },
+        yAxis: {
+          type: 'category',
+          data: basisLabels,
+          inverse: true,
+          axisLine: { lineStyle: { color: '#cbd5e1' } },
+          axisTick: { show: false },
+          axisLabel: { color: '#0f172a', fontSize: 13, fontWeight: 600 }
+        },
+        series: [{
+          type: 'bar',
+          data: basisValues.map((v, i) => ({
+            value: v,
+            itemStyle: { color: basisColors[basisOrder[i]] || '#94a3b8', borderRadius: [0, 4, 4, 0] }
+          })),
+          barMaxWidth: 28
+        }]
+      });
+      window.addEventListener('resize', () => rejChart.resize());
+    }
 
     // Responsive resize
     window.addEventListener('resize', () => {
