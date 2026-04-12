@@ -177,6 +177,71 @@
     .badge-abandoned { background: var(--abandoned-bg); color: var(--abandoned); }
     .badge-other { background: var(--other-bg); color: var(--other); }
 
+    /* Appeal posture panel */
+    .appeal-hero {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .appeal-hero .rate {
+      font-size: 44px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .appeal-hero .rate.muted { color: var(--text-muted); }
+    .appeal-hero .fraction {
+      font-size: 15px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .appeal-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 20px;
+      font-size: 13px;
+    }
+    .appeal-stats .label {
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 10px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .appeal-stats .value {
+      font-weight: 600;
+      color: var(--text);
+      font-size: 15px;
+    }
+    .appeal-stats .value.small {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .appeal-caveat {
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: var(--pending-bg);
+      border-left: 3px solid var(--pending);
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .appeal-empty {
+      padding: 28px 4px;
+      color: var(--text-muted);
+      font-size: 14px;
+      text-align: center;
+      font-style: italic;
+      line-height: 1.6;
+    }
+    .appeal-empty strong { color: var(--text); font-style: normal; }
+
     /* "Why" reasoning trace disclosure */
     details {
       margin-top: 16px;
@@ -309,6 +374,85 @@
             <dd>{{ profile.metrics.status_breakdown.what_would_change_it }}</dd>
             <dt>Source call</dt>
             <dd><code>{{ profile.metrics.status_breakdown.source_calls[0] }}</code></dd>
+          </dl>
+        </details>
+      </div>
+
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  §5 Appeal Posture — PTAB decisions on this docket            #}
+      {# ──────────────────────────────────────────────────────────── #}
+      <div class="card">
+        <h2>Appeal Posture (PTAB)</h2>
+        {% set ap = profile.appeal_posture %}
+        {% if ap.appeals_found == 0 %}
+          <div class="appeal-empty">
+            <strong>No PTAB appeals in this docket.</strong><br>
+            Either the examiner is too new to have appeal decisions yet,
+            applicants haven't appealed, or appeals are still pending.
+          </div>
+        {% else %}
+          <div class="appeal-hero">
+            {% if ap.reversal_rate is not none %}
+              <div class="rate{% if ap.small_sample %} muted{% endif %}">
+                {{ (ap.reversal_rate * 100) | round(0, 'floor') | int }}%
+              </div>
+              <div class="fraction">
+                reversal rate &middot;
+                {{ ap.outcome_distribution.value.get('Reversed', 0) }} of
+                {{ ap.appeals_found }} decided
+              </div>
+            {% else %}
+              <div class="rate muted">—</div>
+              <div class="fraction">no decided appeals yet</div>
+            {% endif %}
+          </div>
+          <div class="appeal-stats">
+            <div>
+              <div class="label">Appeal Rate</div>
+              <div class="value">
+                {{ (ap.appeal_rate * 100) | round(1) }}% &middot;
+                {{ ap.appeals_found }} of {{ ap.total_apps }} apps
+              </div>
+            </div>
+            <div>
+              <div class="label">Outcomes</div>
+              <div class="value small">
+                {% for outcome, count in ap.outcome_distribution.value.items() %}
+                  {{ outcome }}: <strong>{{ count }}</strong>{% if not loop.last %} &middot; {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            {% if ap.grounds_distribution.value %}
+            <div style="grid-column: 1 / -1;">
+              <div class="label">Grounds Ruled On</div>
+              <div class="value small">
+                {% for ground, count in ap.grounds_distribution.value.items() %}
+                  {{ ground }}: <strong>{{ count }}</strong>{% if not loop.last %} &middot; {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+          </div>
+          {% if ap.small_sample %}
+          <div class="appeal-caveat">
+            <strong>Small sample:</strong> fewer than 10 decided appeals.
+            Reversal rate and ground distribution are not statistically
+            reliable at this sample size. Use directionally, not as a
+            prediction.
+          </div>
+          {% endif %}
+        {% endif %}
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>What this shows</dt>
+            <dd>PTAB appeal decisions where the underlying application number matches one in this examiner's docket. Deduplicated to one final decision per app (latest <code>decisionIssueDate</code>).</dd>
+            <dt>Threshold</dt>
+            <dd>{{ ap.outcome_distribution.threshold }}</dd>
+            <dt>What would change it</dt>
+            <dd>{{ ap.outcome_distribution.what_would_change_it }}</dd>
+            <dt>Source call</dt>
+            <dd><code>{{ ap.outcome_distribution.source_calls[0] if ap.outcome_distribution.source_calls else '(none — empty docket)' }}</code></dd>
           </dl>
         </details>
       </div>

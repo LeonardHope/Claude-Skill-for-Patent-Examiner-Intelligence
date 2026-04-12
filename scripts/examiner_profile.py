@@ -26,6 +26,7 @@ from typing import Optional
 from scripts.uspto.patent_search import search_patents
 
 from scripts import cache
+from scripts.appeal_posture import fetch_appeal_posture
 
 
 # ── Provenance helpers ────────────────────────────────────────────────
@@ -308,6 +309,13 @@ def profile_examiner(
     # Derive a simple status breakdown (coarse buckets for the thin slice)
     status_buckets = Counter(a["status_bucket"] for a in all_apps)
 
+    # §5 Appeal Posture — PTAB appeal decisions joined to the docket by
+    # application number. This is one of the few "free" lookups in the
+    # design: the PTAB endpoint supports batched field-scoped queries, so
+    # the whole docket costs 2-5 extra API calls regardless of size.
+    appeal_posture = fetch_appeal_posture(all_apps)
+    api_calls.extend(appeal_posture.get("api_calls", []))
+
     # Compute the EFFECTIVE data window from the filing dates in the docket.
     # This is the range the data actually covers, which can be narrower than
     # the requested window (e.g., a newer examiner whose earliest assignment
@@ -333,6 +341,7 @@ def profile_examiner(
         },
         "effective_date_range": effective_range,  # What the data actually covers
         "apps": all_apps,
+        "appeal_posture": appeal_posture,  # §5 — PTAB appeal decisions for this docket
         "metrics": {
             "sample_size": _provenance(
                 value=len(all_apps),
