@@ -150,20 +150,28 @@ def status_bucket(status: str) -> str:
     outcome wins because the case is, in fact, abandoned.
     """
     s = (status or "").lower()
-    # Abandoned / terminated states (checked first — see docstring)
-    if any(kw in s for kw in ("abandoned", "expired", "terminated")):
+    # Abandoned / terminated states (checked first — see docstring).
+    # Use "abandon" not "abandoned" so that both "Abandoned --" and
+    # "Notice of Abandonment" match (abandonment ⊄ abandoned as substring).
+    if any(kw in s for kw in ("abandon", "expired", "terminated")):
         return "abandoned"
     # Allowed / granted states
     if any(kw in s for kw in (
         "patented", "allowance", "allowed", "granted", "issued", "issue fee",
     )):
         return "allowed"
-    # Active prosecution states
+    # Active prosecution states. Note: "advisory action" catches states
+    # like "Advisory Action Counted, Not Yet Mailed" which are active
+    # prosecution (the examiner has counted an advisory action response
+    # after a final rejection). "notice of" is safe here because
+    # Notice-of-Allowance and Notice-of-Abandonment are already caught
+    # by the higher-priority allowed/abandoned branches above.
     if any(kw in s for kw in (
         "docketed", "non final", "nonfinal", "non-final", "final rejection",
         "office action", "response", "examiner", "exam", "appeal", "rce",
         "amendment", "pending", "pre-exam", "awaiting", "reply",
         "request for continued examination", "ready for examination",
+        "advisory action", "notice of",
     )):
         return "pending"
     return "other"
@@ -418,17 +426,21 @@ def profile_examiner(
         },
     }
 
-    # §4 Disposition Stats — computed from the assembled profile dict
-    # (reads apps + rejection_fingerprint, no new API calls).
-    profile["disposition_stats"] = compute_disposition_stats(profile)
-
     # Winning Patterns — what applicants did to get allowed. Only fetches
     # file wrapper documents for ALLOWED apps (not the full docket), so
     # cost is proportional to the allowance rate. For LABOGIN (5 allowed
     # of 108), that's ~5 extra API calls.
+    # Runs BEFORE disposition_stats so the first-action allowance count
+    # can be cross-checked against the file wrapper (DSAPI rejections
+    # have a ~180-day indexing lag that causes disposition to overcount
+    # first-action allowances by treating recent-OA apps as "no rejections").
     winning = fetch_winning_patterns(all_apps, rejection_fingerprint, verbose=True)
     api_calls.extend(winning.get("api_calls", []))
     profile["winning_patterns"] = winning
+
+    # §4 Disposition Stats — computed from the assembled profile dict
+    # (reads apps + rejection_fingerprint + winning_patterns, no new API calls).
+    profile["disposition_stats"] = compute_disposition_stats(profile)
     # Update api call count since we added more calls after initial profile build
     profile["_meta"]["api_calls"] = api_calls
     profile["_meta"]["total_api_calls"] = len(api_calls)
