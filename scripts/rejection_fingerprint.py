@@ -201,13 +201,19 @@ def fetch_rejection_fingerprint(apps: list, verbose: bool = False) -> dict:
             _oa_keys.add(key)
             per_app_oa_count[app_num] += 1
 
-    # Trend by submission year
+    # Trend by submission year + the latest activity date overall.
+    # latest_activity_date is the last time this examiner mailed a
+    # rejection — the real signal of "is this examiner currently active?"
+    # Filing dates can lag examiner activity by years.
     year_counts: Counter = Counter()
+    latest_activity_date = ""
     for _, rec in all_rejections:
         sd = rec.get("submissionDate", "") or ""
         year = sd[:4]
         if year.isdigit():
             year_counts[year] += 1
+        if sd and sd > latest_activity_date:
+            latest_activity_date = sd
 
     canonical_call = f"search_rejections(per-app iteration over {total_apps} apps)"
 
@@ -276,6 +282,7 @@ def fetch_rejection_fingerprint(apps: list, verbose: bool = False) -> dict:
         "per_app_rejection_count": dict(per_app_rejection_count),
         "per_app_oa_count": dict(per_app_oa_count),
         "per_app_bases": {k: sorted(v) for k, v in per_app_bases.items()},
+        "latest_activity_date": latest_activity_date,
         "api_calls": api_calls,
     }
 

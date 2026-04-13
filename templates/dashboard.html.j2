@@ -532,8 +532,8 @@
         {% endfor %}
         {% if conf.data_freshness %}
         <li>
-          <span class="flag-label">Most recent data:</span>
-          <span class="flag-desc">Latest filing from {{ conf.data_freshness.pretty }} ({{ conf.data_freshness.age_days }} days ago)</span>
+          <span class="flag-label">Most recent activity:</span>
+          <span class="flag-desc">Last rejection mailed {{ conf.data_freshness.pretty }} ({{ conf.data_freshness.age_days }} days ago)</span>
         </li>
         {% endif %}
       </ul>
