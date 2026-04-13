@@ -76,14 +76,27 @@ def compute_disposition_stats(profile: dict) -> dict:
     abandonment_rate = abandoned_count / total if total else 0.0
 
     # ── First-action allowance ────────────────────────────────────
-    # An app is a "first-action allowance" if it's allowed AND has
-    # zero rejection records in the DSAPI. This means the examiner
-    # allowed it without issuing a single rejecting OA.
+    # Prefer file-wrapper ground truth from winning_patterns when
+    # available — the DSAPI rejections dataset has a documented ~180-day
+    # indexing lag, so a recent CTNF may be invisible to DSAPI while
+    # still present in the file wrapper. The file-wrapper-derived
+    # first_action_allowance classification from winning_patterns (NOA
+    # with no CTNF/CTFR in the docs) is the correct source of truth.
+    # Fall back to DSAPI-only detection if winning_patterns is missing.
     allowed_apps = [a for a in apps if a.get("status_bucket") == "allowed"]
-    first_action_allowed = [
-        a for a in allowed_apps
-        if a["application_number"] not in apps_with_rejections
-    ]
+    wp = profile.get("winning_patterns") or {}
+    wp_patterns = wp.get("patterns") or []
+    if wp_patterns:
+        fa_nums = {
+            p["application_number"] for p in wp_patterns
+            if p.get("pattern", {}).get("primary") == "first-action allowance"
+        }
+        first_action_allowed = [a for a in allowed_apps if a["application_number"] in fa_nums]
+    else:
+        first_action_allowed = [
+            a for a in allowed_apps
+            if a["application_number"] not in apps_with_rejections
+        ]
     first_action_rate = (
         len(first_action_allowed) / total if total else 0.0
     )
