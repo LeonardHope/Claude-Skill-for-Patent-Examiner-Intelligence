@@ -54,16 +54,24 @@ def _provenance(value, source_apps, source_calls, threshold, what_would_change_i
 _REJECTION_CODES = {"CTNF", "CTFR", "CTNF2", "CTFR2"}
 # Notice of Allowance
 _ALLOWANCE_CODES = {"NOA"}
-# Applicant amendments / responses
-_AMENDMENT_CODES = {"A...", "A.11", "A.14", "A.NE", "AMEND", "AB", "ABN"}
+# Applicant amendments / responses (modern AMSB; legacy A..., A.NE, etc.)
+_AMENDMENT_CODES = {
+    "A...", "A.11", "A.14", "A.NE", "A.NA", "AMEND",
+    "AB", "ABN", "AMSB", "AAFAM", "ANE.I",
+}
 # Claims filed (indicates amendment changed claims, not just arguments)
 _CLAIMS_CODES = {"CLM", "CLAIMS"}
 # Applicant arguments/remarks only
 _REMARKS_CODES = {"REM"}
-# Interview events
-_INTERVIEW_CODES = {"INTV", "INTP", "INTR", "INTW"}
-# RCE
-_RCE_CODES = {"RCE", "N570"}
+# Interview events — EXIN is the modern Examiner Interview Summary code,
+# APIN is the Applicant Interview Summary. Older legacy codes kept for
+# backward compatibility on historical apps.
+_INTERVIEW_CODES = {
+    "EXIN", "APIN", "INT.SUM", "INTSUM",
+    "INTV", "INTP", "INTR", "INTW",
+}
+# RCE — RCEX is the modern code, N570 is legacy
+_RCE_CODES = {"RCE", "RCEX", "RCE.REQ", "N570"}
 # AFCP 2.0
 _AFCP_CODES = {"AFCP", "AFCP2"}
 

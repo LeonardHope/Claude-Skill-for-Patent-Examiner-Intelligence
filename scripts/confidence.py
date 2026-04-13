@@ -143,22 +143,22 @@ def compute_confidence(profile: dict) -> dict:
             "severity": "low",
             "label": "No appeal data",
             "description": (
-                "No PTAB appeals in this docket. Reversal rate and appeal "
-                "posture cannot be assessed. This is common for newer "
-                "examiners (appeals take ~2 years to reach PTAB)."
+                "No PTAB appeals decided for this docket. Reversal rate and "
+                "appeal posture cannot be assessed. Possible reasons: "
+                "applicants resolve via RCE rather than appealing, appeals "
+                "withdrawn before PTAB decision, or the examiner's allowance "
+                "rate is high enough that appeals are rare."
             ),
         })
 
     # ── Data freshness ────────────────────────────────────────────
-    # Use the examiner's most recent ACTIVITY date (latest rejection
-    # submissionDate from the DSAPI), not the latest filing date.
-    # Filing date is when the applicant filed — an app filed in 2024
-    # can have an OA mailed in 2026. The rejection trend_by_year is
-    # the real indicator of whether the examiner is currently active.
-    latest_filing = eff.get("to", "")
+    # Surface the examiner's most recent ACTIVITY date — the date of
+    # the last rejection mailed. This is the real signal of "is this
+    # examiner still working." Filing dates can lag examiner activity
+    # by years (an app filed 2022 can get an OA mailed 2026).
     data_freshness = None
+    latest_activity = rf.get("latest_activity_date", "") or ""
 
-    # Check rejection trend for recent activity
     rej_trend = rf.get("trend_by_year", {}).get("value", {})
     current_year = str(datetime.now(timezone.utc).year)
     last_year = str(datetime.now(timezone.utc).year - 1)
@@ -167,31 +167,30 @@ def compute_confidence(profile: dict) -> dict:
         or rej_trend.get(last_year, 0) > 0
     )
 
-    if latest_filing:
+    if latest_activity:
         try:
-            latest = datetime.fromisoformat(latest_filing)
+            latest = datetime.fromisoformat(latest_activity)
             age_days = (datetime.now(timezone.utc) - latest.replace(
                 tzinfo=timezone.utc
             )).days
             data_freshness = {
-                "latest_filing": latest_filing,
+                "latest_activity": latest_activity,
                 "age_days": age_days,
-                "pretty": eff.get("pretty_to", latest_filing),
+                "pretty": latest.strftime("%b %Y"),
             }
-            # Only flag staleness if there are ALSO no recent rejections.
-            # An examiner with old filing dates but current-year rejections
-            # is clearly active — just working on older apps.
+            # Only flag staleness if no recent rejections at all.
+            # has_recent_rejections already covers the common case.
             if age_days > 365 and not has_recent_rejections:
                 red_flags.append({
                     "flag": "stale_data",
                     "severity": "medium",
                     "label": "Data may be stale",
                     "description": (
-                        f"Most recent filing in the docket is from "
-                        f"{eff.get('pretty_to', latest_filing)} "
-                        f"({age_days} days ago) and no recent rejection "
-                        f"activity found. The examiner may have changed "
-                        f"behavior or been reassigned since then."
+                        f"No rejection activity from this examiner in the "
+                        f"last 12 months — most recent rejection was "
+                        f"{latest.strftime('%b %Y')} ({age_days} days ago). "
+                        f"The examiner may have been reassigned, retired, "
+                        f"or shifted to another docket."
                     ),
                 })
         except (ValueError, TypeError):
