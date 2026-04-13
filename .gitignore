@@ -38,3 +38,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Claude Code internals
+.claude/
+
