@@ -709,6 +709,27 @@
         <h2 style="margin-top: 8px;">Actions to Allowance</h2>
         <div id="chart-actions-histogram" class="chart" style="height: 200px;"></div>
         {% endif %}
+
+        {# RCE histogram + hero stats — how many RCE cycles to reach allowance #}
+        {% set wp = profile.winning_patterns %}
+        {% if wp and wp.rce_histogram_allowed and wp.rce_histogram_allowed.value %}
+        <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);">
+          <div style="display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px;">
+            <div>
+              <div style="font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent);">{{ wp.avg_rces_to_allowance.value | round(1) }}</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Avg RCEs<br>to Allowance</div>
+            </div>
+            <div>
+              <div style="font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums;">{{ (wp.rce_required_rate_in_allowed.value * 100) | round(0) | int }}%</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Allowed cases<br>needing ≥1 RCE</div>
+            </div>
+          </div>
+          <h2>RCE Cycles to Allowance</h2>
+          <div id="chart-rce-histogram" class="chart" style="height: 200px;"></div>
+          <p style="margin-top: 8px; font-size: 12px; color: var(--text-muted);">Allowed apps bucketed by total RCE count in the file wrapper.</p>
+        </div>
+        {% endif %}
+
         <details>
           <summary>Why this</summary>
           <dl class="reasoning">
@@ -718,6 +739,116 @@
             <dd>{{ ds.first_action_allowance_rate.threshold }}</dd>
             <dt>Actions-to-allowance</dt>
             <dd>{{ ds.actions_to_allowance_histogram.threshold }}</dd>
+            {% if wp and wp.rce_histogram_allowed and wp.rce_histogram_allowed.value %}
+            <dt>RCE histogram</dt>
+            <dd>{{ wp.rce_histogram_allowed.threshold }}</dd>
+            <dt>Avg RCEs to allowance</dt>
+            <dd>{{ wp.avg_rces_to_allowance.threshold }}</dd>
+            {% endif %}
+          </dl>
+        </details>
+      </div>
+      {% endif %}
+
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  Continuity Chains — parentage + outcome breakdown           #}
+      {# ──────────────────────────────────────────────────────────── #}
+      {% set cn = profile.continuity %}
+      {% if cn and cn.total_apps_processed > 0 %}
+      <div class="card">
+        <h2>Continuity Chains</h2>
+        <div style="display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent);">{{ (cn.continuation_dependency_rate.value * 100) | round(0) | int }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Docket is<br>continuations</div>
+          </div>
+        </div>
+
+        <h2 style="margin-top: 8px;">Outcome by Parentage</h2>
+        <table class="applist" style="margin-top: 12px;">
+          <thead>
+            <tr>
+              <th style="text-align: left;">Parentage</th>
+              <th style="text-align: right;">Total</th>
+              <th style="text-align: right;">Allowed</th>
+              <th style="text-align: right;">Pending</th>
+              <th style="text-align: right;">Abandoned</th>
+              <th style="text-align: right;">Allow %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ptype, counts in cn.outcome_by_parentage.value.items() %}
+            <tr>
+              <td>{{ ptype }}</td>
+              <td style="text-align: right;">{{ counts.total }}</td>
+              <td style="text-align: right; color: var(--allowed); font-weight: 600;">{{ counts.allowed }}</td>
+              <td style="text-align: right; color: var(--pending);">{{ counts.pending }}</td>
+              <td style="text-align: right; color: var(--abandoned);">{{ counts.abandoned }}</td>
+              <td style="text-align: right; font-weight: 700;">{{ (counts.allowance_rate * 100) | round(0) | int }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>Parentage distribution</dt>
+            <dd>{{ cn.parentage_distribution.threshold }}</dd>
+            <dt>Continuation dependency rate</dt>
+            <dd>{{ cn.continuation_dependency_rate.threshold }}</dd>
+            <dt>Outcome by parentage</dt>
+            <dd>{{ cn.outcome_by_parentage.threshold }}</dd>
+          </dl>
+        </details>
+      </div>
+      {% endif %}
+
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  RCE Outcomes — did applicants RCE and still abandon?        #}
+      {# ──────────────────────────────────────────────────────────── #}
+      {% set rp = profile.rce_patterns %}
+      {% if rp and rp.outcome_by_rce_count and rp.outcome_by_rce_count.value %}
+      <div class="card">
+        <h2>RCE Outcomes</h2>
+        <div style="display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--abandoned);">{{ (rp.abandoned_with_rce_rate.value * 100) | round(0) | int }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Of abandoned<br>had filed RCE</div>
+          </div>
+        </div>
+
+        <h2 style="margin-top: 8px;">Outcome by RCE Count</h2>
+        <table class="applist" style="margin-top: 12px;">
+          <thead>
+            <tr>
+              <th style="text-align: left;">RCE Count</th>
+              <th style="text-align: right;">Total</th>
+              <th style="text-align: right;">Allowed</th>
+              <th style="text-align: right;">Abandoned</th>
+              <th style="text-align: right;">Allow %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bucket, counts in rp.outcome_by_rce_count.value.items() %}
+            <tr>
+              <td>{{ bucket }} RCE{% if bucket != '1' %}s{% endif %}</td>
+              <td style="text-align: right;">{{ counts.total }}</td>
+              <td style="text-align: right; color: var(--allowed); font-weight: 600;">{{ counts.allowed }}</td>
+              <td style="text-align: right; color: var(--abandoned);">{{ counts.abandoned }}</td>
+              <td style="text-align: right; font-weight: 700;">{{ (counts.allowance_rate * 100) | round(0) | int }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>Abandoned-after-RCE rate</dt>
+            <dd>{{ rp.abandoned_with_rce_rate.threshold }}</dd>
+            <dt>Outcome by RCE count</dt>
+            <dd>{{ rp.outcome_by_rce_count.threshold }}</dd>
           </dl>
         </details>
       </div>
@@ -1221,6 +1352,46 @@
         }]
       });
       window.addEventListener('resize', () => histChart.resize());
+    }
+
+    // ── RCE cycles histogram ──────────────────────────────────────
+    const rceEl = document.getElementById('chart-rce-histogram');
+    if (rceEl && profileData.winning_patterns && profileData.winning_patterns.rce_histogram_allowed) {
+      const rceData = profileData.winning_patterns.rce_histogram_allowed.value || {};
+      const rceOrder = ['0', '1', '2', '3+'].filter(k => k in rceData);
+      const rceLabels = rceOrder.map(k => k === '0' ? 'No RCE' : k + ' RCE' + (k !== '1' ? 's' : ''));
+      const rceValues = rceOrder.map(k => rceData[k]);
+      const rceChart = echarts.init(rceEl);
+      rceChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: params => `${params[0].name}: <strong>${params[0].value}</strong> allowed case${params[0].value !== 1 ? 's' : ''}`
+        },
+        grid: { left: 72, right: 20, top: 8, bottom: 28 },
+        xAxis: {
+          type: 'category',
+          data: rceLabels,
+          axisLine: { lineStyle: { color: '#cbd5e1' } },
+          axisTick: { show: false },
+          axisLabel: { color: '#64748b', fontSize: 11 }
+        },
+        yAxis: {
+          type: 'value',
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+          axisLabel: { color: '#64748b', fontSize: 11 },
+          minInterval: 1
+        },
+        series: [{
+          type: 'bar',
+          data: rceValues,
+          itemStyle: { color: '#2563eb', borderRadius: [4, 4, 0, 0] },
+          barMaxWidth: 36
+        }]
+      });
+      window.addEventListener('resize', () => rceChart.resize());
     }
 
     // ── Rejection fingerprint horizontal bar chart ────────────────
