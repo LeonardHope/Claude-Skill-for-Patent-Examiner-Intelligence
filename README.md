@@ -51,11 +51,13 @@ This tool does the assembly automatically and goes further: it shows how many of
 | **§1 Rejection Fingerprint** | Statutory basis distribution (§101/§102/§103/§112/DP), multi-basis stacking rate, first-action basis distribution, rejection trend by year |
 | **§3 Tells** | Phrases preceding allowance vs. final rejection (Claude extracts in conversation via SKILL.md prompts) |
 | **§4 Disposition Stats** | Allowance rate, abandonment rate, first-action allowance rate, actions-to-allowance histogram |
-| **§5 Appeal Posture** | PTAB appeal outcomes, reversal rate, grounds distribution, appeal rate, small-sample caveat |
+| **§5 Appeal Posture** | PTAB appeal outcomes, reversal rate, grounds distribution, appeal rate. Searches both the current docket AND the examiner's historical appeal record by name, so it catches affirmed/reversed decisions on older cases outside the 5-year window |
 | **§6 Twin Cases** | CPC-matched cases in the docket with outcomes, OA counts, and winning patterns — shows how similar cases fared |
 | **§7 Confidence** | Overall confidence level (high/medium/low), red flags (thin sample, new examiner, high abandonment, missing data, stale data) |
 | **Winning Patterns** | What applicants did to get allowed — amendment, interview, RCE, after-final, argument-only, first-action allowance. Broken down by rejection basis: "for cases where §101 was asserted, what pattern preceded allowance?" |
-| **§101 Overcoming Amendments (V2)** | The actual claim amendments that overcame the examiner's §101 rejections, shown as embedded PDF page images. Tracks the per-OA rejection timeline to find the exact response that caused the examiner to withdraw §101 — not the final response, the specific one that overcame eligibility. |
+| **RCE Analysis** | Average RCEs required to reach allowance, RCE histogram (0/1/2/3+), fraction of allowed cases that needed ≥1 RCE, and a cross-tab of outcome (allowed vs. abandoned) by RCE count. Answers: "is RCEing this examiner productive, or do applicants RCE and still abandon?" |
+| **Continuity Chains** | Parent/child continuation relationships across the docket. Shows what fraction of the docket is continuations (CON/CIP/DIV) vs. originals, and compares allowance rates across parentage types. Tells the attorney whether a continuation strategy historically pays off with this examiner. |
+| **§101 Overcoming Amendments (V2)** | The actual claim amendments that overcame the examiner's §101 rejections, shown as embedded PDF page images. Tracks the per-OA rejection timeline to find the exact response that caused the examiner to withdraw §101 — not the final response, the specific one that overcame eligibility. Capped at a configurable number of examples (default 10, most recent first) to keep build times and file sizes manageable. |
 | **§101 Amendment Pattern (V2)** | OCR'd independent claim 1 text from each §101-overcoming case, presented side-by-side so the attorney can identify the structural pattern across successful amendments. When invoked through Claude, includes Claude's synthesis of the pattern and specific amendment suggestions. |
 | **Action Kits** | Data-driven recommendations for Response Strategy, Interview Value, Appeal/RCE Strategy, and What to Expect |
 
@@ -81,7 +83,7 @@ The user talks to Claude in natural language. Claude reads the skill, runs the P
 1. **A Markdown headline rendered inline in the chat** — the fast-check summary with the top recommendations and the dashboard's file path
 2. **A standalone interactive HTML dashboard written to disk** — the deep deliverable, fully self-contained (~1 MB), opens in any browser, works offline forever, lives in the matter folder, can be emailed or archived
 
-A fresh profile takes **2–5 minutes** depending on docket size (the per-app iteration through the rejections and citations DSAPIs is rate-limited). Profiles are cached for 30 days; subsequent lookups are near-instant.
+A fresh profile takes **3–15 minutes** depending on docket size (the per-app iteration through the rejections, citations, continuity, and file wrapper endpoints is rate-limited to ~30–60 calls/min). A small docket (50 apps) completes in 3–4 min; a large, high-allowance docket (130+ apps with many §101 amendments to embed) can run 10–15 min. Profiles are cached for 30 days; subsequent lookups are near-instant.
 
 ## Design principles
 
