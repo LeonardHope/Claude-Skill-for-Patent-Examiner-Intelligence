@@ -36,6 +36,8 @@ from scripts.synthesis_101 import synthesize_101_patterns
 from scripts.verbatim_plays import fetch_verbatim_plays
 from scripts.claim_comparator import find_twin_cases
 from scripts.confidence import compute_confidence
+from scripts.continuity import fetch_continuity_patterns
+from scripts.rce_patterns import fetch_rce_patterns
 
 
 # ── Provenance helpers ────────────────────────────────────────────────
@@ -348,6 +350,13 @@ def profile_examiner(
     citation_fingerprint = fetch_citation_fingerprint(all_apps, verbose=True)
     api_calls.extend(citation_fingerprint.get("api_calls", []))
 
+    # Continuity chains — parent/child continuation relationships across
+    # the docket. ~1 API call per app. Tells whether this examiner's
+    # docket is continuation-heavy (applicants working around him) and
+    # how CONs fare vs. Originals.
+    continuity = fetch_continuity_patterns(all_apps, verbose=True)
+    api_calls.extend(continuity.get("api_calls", []))
+
     # Compute the EFFECTIVE data window from the filing dates in the docket.
     # This is the range the data actually covers, which can be narrower than
     # the requested window (e.g., a newer examiner whose earliest assignment
@@ -374,6 +383,7 @@ def profile_examiner(
         "effective_date_range": effective_range,  # What the data actually covers
         "apps": all_apps,
         "appeal_posture": appeal_posture,  # §5 — PTAB appeal decisions for this docket
+        "continuity": continuity,  # parent/child continuation relationships
         "rejection_fingerprint": rejection_fingerprint,  # §1 — per-app rejection analysis
         "citation_fingerprint": citation_fingerprint,  # §2 — per-app citation analysis
         # §4 disposition_stats is computed AFTER the profile dict is built
@@ -438,6 +448,14 @@ def profile_examiner(
     winning = fetch_winning_patterns(all_apps, rejection_fingerprint, verbose=True)
     api_calls.extend(winning.get("api_calls", []))
     profile["winning_patterns"] = winning
+
+    # RCE patterns — extends winning_patterns to also scan abandoned apps
+    # for RCE counts. Answers "do applicants file RCEs with this examiner
+    # and still abandon?" and the combined outcome-by-RCE-count view.
+    # Cost: ~1 API call per abandoned app.
+    rce = fetch_rce_patterns(all_apps, winning, verbose=True)
+    api_calls.extend(rce.get("api_calls", []))
+    profile["rce_patterns"] = rce
 
     # §4 Disposition Stats — computed from the assembled profile dict
     # (reads apps + rejection_fingerprint + winning_patterns, no new API calls).

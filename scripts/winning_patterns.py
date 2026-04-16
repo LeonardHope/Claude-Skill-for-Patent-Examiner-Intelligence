@@ -76,11 +76,15 @@ _RCE_CODES = {"RCE", "RCEX", "RCE.REQ", "N570"}
 _AFCP_CODES = {"AFCP", "AFCP2"}
 
 
-def _classify_winning_pattern(docs_between: list) -> dict:
+def _classify_winning_pattern(docs_between: list, all_docs: list) -> dict:
     """Given the documents between the last rejection and the NOA,
     classify what the applicant did to win.
 
-    Returns a dict with boolean flags for each pattern type.
+    Returns a dict with boolean flags for each pattern type, plus an
+    ``rce_count`` computed from ALL docs in the file wrapper (not just
+    those between last rejection and NOA, since RCEs can happen earlier
+    in prosecution and still be relevant to the "how many RCE cycles"
+    question).
     """
     codes = {d.get("documentCode", "") for d in docs_between}
     directions = {d.get("documentCode", ""): d.get("directionCategory", "") for d in docs_between}
@@ -92,6 +96,15 @@ def _classify_winning_pattern(docs_between: list) -> dict:
     has_rce = bool(codes & _RCE_CODES)
     has_afcp = bool(codes & _AFCP_CODES)
     has_after_final = "A.NE" in codes or "ANE.I" in codes
+
+    # Count RCEs across the ENTIRE prosecution history, not just the
+    # winning segment — the attorney wants to know total RCE cycles to
+    # reach allowance, including earlier RCEs that didn't immediately
+    # lead to allowance.
+    rce_count = sum(
+        1 for d in all_docs
+        if d.get("documentCode", "") in _RCE_CODES
+    )
 
     # Classify the primary winning move
     if has_interview and has_claims:
@@ -122,6 +135,7 @@ def _classify_winning_pattern(docs_between: list) -> dict:
         "had_rce": has_rce,
         "had_afcp": has_afcp,
         "had_after_final": has_after_final,
+        "rce_count": rce_count,
     }
 
 
@@ -199,10 +213,16 @@ def fetch_winning_patterns(
             if code in _ALLOWANCE_CODES:
                 noa_idx = i
 
+        # Always compute total RCE count across prosecution history
+        total_rce_count = sum(
+            1 for d in sorted_docs
+            if d.get("documentCode", "") in _RCE_CODES
+        )
+
         if last_rejection_idx is not None and noa_idx is not None and noa_idx > last_rejection_idx:
             # Documents between the last rejection and the NOA
             between = sorted_docs[last_rejection_idx + 1:noa_idx]
-            pattern = _classify_winning_pattern(between)
+            pattern = _classify_winning_pattern(between, sorted_docs)
         elif noa_idx is not None and last_rejection_idx is None:
             # NOA without any rejection = first-action allowance
             pattern = {
@@ -214,6 +234,7 @@ def fetch_winning_patterns(
                 "had_rce": False,
                 "had_afcp": False,
                 "had_after_final": False,
+                "rce_count": total_rce_count,
             }
         else:
             pattern = {
@@ -225,6 +246,7 @@ def fetch_winning_patterns(
                 "had_rce": False,
                 "had_afcp": False,
                 "had_after_final": False,
+                "rce_count": total_rce_count,
             }
 
         patterns.append({
@@ -247,6 +269,18 @@ def fetch_winning_patterns(
     interview_rate = sum(1 for p in patterns if p["pattern"]["had_interview"]) / len(patterns) if patterns else 0
     claims_change_rate = sum(1 for p in patterns if p["pattern"]["had_claims_change"]) / len(patterns) if patterns else 0
 
+    # RCE metrics — how many RCE cycles does it typically take to reach
+    # allowance with this examiner? Counts RCE doc codes across each app's
+    # full prosecution history, not just the winning segment.
+    rce_counts = [p["pattern"].get("rce_count", 0) for p in patterns]
+    avg_rces_allowed = (sum(rce_counts) / len(rce_counts)) if rce_counts else 0.0
+    rce_histogram_allowed: Counter = Counter()
+    for c in rce_counts:
+        bucket = "3+" if c >= 3 else str(c)
+        rce_histogram_allowed[bucket] += 1
+    apps_requiring_rce = sum(1 for c in rce_counts if c >= 1)
+    rce_required_rate = apps_requiring_rce / len(rce_counts) if rce_counts else 0.0
+
     # Per-basis winning pattern breakdown: for each §-type, how did
     # allowed apps that faced that rejection type get to allowance?
     per_app_bases = rejection_fingerprint.get("per_app_bases", {})
@@ -259,6 +293,7 @@ def fetch_winning_patterns(
         ]
         if not basis_patterns:
             continue
+        basis_rce_counts = [p["pattern"].get("rce_count", 0) for p in basis_patterns]
         basis_breakdown[basis] = {
             "total": len(basis_patterns),
             "pattern_distribution": dict(Counter(
@@ -271,6 +306,10 @@ def fetch_winning_patterns(
             "claims_change_rate": (
                 sum(1 for p in basis_patterns if p["pattern"]["had_claims_change"])
                 / len(basis_patterns)
+            ),
+            "avg_rces": (
+                sum(basis_rce_counts) / len(basis_rce_counts)
+                if basis_rce_counts else 0.0
             ),
             "apps": [p["application_number"] for p in basis_patterns],
         }
@@ -335,6 +374,46 @@ def fetch_winning_patterns(
                 f"allowance. Low = argument-only responses worked."
             ),
             what_would_change_it="New allowances with or without claim changes.",
+        ),
+        "avg_rces_to_allowance": _provenance(
+            value=avg_rces_allowed,
+            source_apps=apps_analyzed,
+            source_calls=[canonical_call],
+            threshold=(
+                f"Average count of RCE document codes (RCEX, RCE, N570) in "
+                f"the file wrapper of each allowed app, across {len(rce_counts)} "
+                f"allowed cases. Measures how many RCE cycles applicants "
+                f"typically file to reach allowance. Includes RCEs filed "
+                f"earlier in prosecution, not just the one preceding the "
+                f"winning response."
+            ),
+            what_would_change_it=(
+                "New allowances with different RCE counts; applicants "
+                "filing RCEs on existing pending cases that later allow."
+            ),
+        ),
+        "rce_histogram_allowed": _provenance(
+            value=dict(rce_histogram_allowed),
+            source_apps=apps_analyzed,
+            source_calls=[canonical_call],
+            threshold=(
+                "Bucketed count of RCEs per allowed app: 0 = no RCE, 1 = "
+                "one RCE, 2 = two, 3+ = three or more. Tells the attorney "
+                "how many RCE cycles to budget for with this examiner."
+            ),
+            what_would_change_it="New allowances with different RCE counts.",
+        ),
+        "rce_required_rate_in_allowed": _provenance(
+            value=rce_required_rate,
+            source_apps=apps_analyzed,
+            source_calls=[canonical_call],
+            threshold=(
+                f"Fraction of allowed apps that required at least one RCE "
+                f"({apps_requiring_rce} of {len(rce_counts)}). High rate = "
+                f"RCEs are a standard step with this examiner; low rate = "
+                f"most allowances happen without RCE."
+            ),
+            what_would_change_it="Shift in how often RCEs precede allowances.",
         ),
         "api_calls": api_calls,
     }
