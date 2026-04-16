@@ -4,21 +4,24 @@ Given an examiner's docket (list of apps), find any PTAB appeal decisions
 that reference those apps and summarize outcome distribution, grounds
 distribution, reversal rate, and appeal rate.
 
-The PTAB appeal search endpoint supports field-scoped queries on
-``appellantData.applicationNumberText`` — so a full cross-reference costs
-only one API call per batch of 20 app numbers (URL-length safety bound),
-which is typically 2–5 API calls for a whole docket. Essentially free
-PTAB posture data without any per-app iteration.
+Two search strategies, merged:
+
+1. **Docket join** — field-scoped query on
+   ``appellantData.applicationNumberText`` for every app in the docket.
+   One API call per batch of 20 app numbers. Catches appeals on cases
+   currently in the docket window.
+
+2. **Examiner name search** — free-text query for the examiner's last
+   name. The PTAB decision PDFs contain the examiner name in their OCR
+   text, so this catches appeals on *older* apps outside the docket
+   window. Post-filtered by art unit to avoid false positives. This is
+   the key signal for examiners whose docket window is too recent for
+   appeals to have reached PTAB decision (appeals take ~2 years).
 
 Everything that lands in the profile dict is wrapped in the reasoning
 trace provenance struct ``{value, source_apps, source_calls, threshold,
 what_would_change_it}`` so the dashboard's "Why" buttons have real data
 to surface.
-
-For examiners with no appeals in their docket (common for newer
-examiners since appeals take ~2 years to work through PTAB), the module
-returns an empty-but-structured posture dict that the renderer treats
-as "no appeal data yet" rather than an error.
 """
 
 from __future__ import annotations
@@ -48,12 +51,19 @@ def _provenance(value, source_apps, source_calls, threshold, what_would_change_i
 
 # ── Main entry point ─────────────────────────────────────────────────
 
-def fetch_appeal_posture(apps: list) -> dict:
+def fetch_appeal_posture(
+    apps: list,
+    examiner: str = "",
+    art_unit: str = "",
+) -> dict:
     """Fetch PTAB appeal decisions for the given apps and summarize.
 
     Args:
         apps: List of app dicts from ``profile_examiner``'s ``all_apps``.
               Each must have an ``application_number`` key.
+        examiner: Examiner name ("Last, First M") for the supplementary
+            name-based search. If empty, only the docket join runs.
+        art_unit: Art unit for post-filtering the name-based search.
 
     Returns:
         An appeal posture dict with the following keys, all wrapped in
@@ -69,6 +79,8 @@ def fetch_appeal_posture(apps: list) -> dict:
         - ``appeal_rate`` — float (appeals_found / total_apps)
         - ``appeal_rate_metric`` — provenance dict wrapping the above
         - ``small_sample`` — bool, True if <10 decided appeals
+        - ``includes_historical`` — bool, True if name-based search
+          contributed records outside the docket window
         - ``api_calls`` — list of call records (for the profile ``_meta``)
     """
     app_nums = [a.get("application_number", "") for a in apps if a.get("application_number")]
@@ -78,9 +90,9 @@ def fetch_appeal_posture(apps: list) -> dict:
 
     found_records = []
     api_calls = []
+    seen_app_nums: set[str] = set()
 
-    # Batch the app numbers into groups of _BATCH_SIZE to keep URL length
-    # reasonable. Each batch becomes one field-scoped OR query.
+    # ── Strategy 1: Docket join ──────────────────────────────────
     for i in range(0, len(app_nums), _BATCH_SIZE):
         chunk = app_nums[i:i + _BATCH_SIZE]
         batch_q = (
@@ -107,18 +119,53 @@ def fetch_appeal_posture(apps: list) -> dict:
             "returned": len(batch_records),
         })
 
-        # Defensive filter: only keep records whose app number is actually in
-        # our chunk — the API's free-text matching could surface false positives
-        # that we should drop.
         chunk_set = set(chunk)
         for r in batch_records:
             an = r.get("appellantData", {}).get("applicationNumberText", "")
             if an in chunk_set:
                 found_records.append(r)
+                seen_app_nums.add(an)
 
-    # An app can produce multiple appeal records (Decision + Rehearing + Request).
-    # For reversal-rate counting we want one final outcome per app — pick the
-    # record with the latest ``decisionIssueDate`` per app number.
+    # ── Strategy 2: Examiner name search ─────────────────────────
+    # The PTAB decision PDFs contain the examiner name in their OCR
+    # text. A free-text search by last name catches appeals on apps
+    # outside the docket window (older serial numbers). Post-filter
+    # by art unit to avoid false positives on common names.
+    historical_app_nums: set[str] = set()
+    if examiner:
+        last_name = examiner.split(",")[0].strip()
+        if last_name:
+            call_label = f"search_appeal_decisions(examiner name '{last_name}')"
+            call_start = time.time()
+            try:
+                resp = search_appeal_decisions(query=last_name, limit=_MAX_RECORDS_PER_BATCH)
+            except Exception as e:
+                api_calls.append({
+                    "call": call_label,
+                    "duration_s": round(time.time() - call_start, 3),
+                    "error": str(e),
+                })
+                resp = {}
+
+            name_records = resp.get("patentAppealDataBag", []) if isinstance(resp, dict) else []
+            api_calls.append({
+                "call": call_label,
+                "duration_s": round(time.time() - call_start, 3),
+                "returned": len(name_records),
+            })
+
+            for r in name_records:
+                an = r.get("appellantData", {}).get("applicationNumberText", "")
+                au = r.get("appellantData", {}).get("groupArtUnitNumber", "")
+                if an in seen_app_nums:
+                    continue
+                if art_unit and au and au != art_unit:
+                    continue
+                found_records.append(r)
+                seen_app_nums.add(an)
+                historical_app_nums.add(an)
+
+    # ── Deduplicate: one final outcome per app ───────────────────
     by_app: dict[str, tuple[str, dict]] = {}
     for r in found_records:
         an = r.get("appellantData", {}).get("applicationNumberText", "")
@@ -144,10 +191,12 @@ def fetch_appeal_posture(apps: list) -> dict:
     reversal_rate = (reversed_count / total_decided) if total_decided > 0 else None
     appeal_rate = (len(by_app) / len(app_nums)) if app_nums else 0.0
 
+    docket_set = set(app_nums)
     canonical_call = (
         f"search_appeal_decisions("
-        f"appellantData.applicationNumberText batched OR over "
-        f"{len(app_nums)} apps)"
+        f"docket join over {len(app_nums)} apps"
+        + (f" + examiner name search '{examiner.split(',')[0].strip()}'" if examiner else "")
+        + ")"
     )
 
     return {
@@ -205,6 +254,8 @@ def fetch_appeal_posture(apps: list) -> dict:
             what_would_change_it="New appeals filed on existing cases in the docket.",
         ),
         "small_sample": total_decided < _SMALL_SAMPLE_THRESHOLD,
+        "includes_historical": len(historical_app_nums) > 0,
+        "historical_apps": sorted(historical_app_nums),
         "api_calls": api_calls,
     }
 

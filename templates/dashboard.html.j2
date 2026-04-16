@@ -605,9 +605,10 @@
         {% set ap = profile.appeal_posture %}
         {% if ap.appeals_found == 0 %}
           <div class="appeal-empty">
-            <strong>No PTAB appeals in this docket.</strong><br>
-            Either the examiner is too new to have appeal decisions yet,
-            applicants haven't appealed, or appeals are still pending.
+            <strong>No PTAB appeal decisions found.</strong><br>
+            Searched both the current docket and the examiner's historical
+            appeal record. Applicants may resolve via RCE rather than
+            appealing, or appeals are still pending decision.
           </div>
         {% else %}
           <div class="appeal-hero">
@@ -660,12 +661,19 @@
             prediction.
           </div>
           {% endif %}
+          {% if ap.includes_historical %}
+          <div class="appeal-caveat">
+            <strong>Includes historical appeals</strong> from cases outside
+            the current docket window, found via the examiner's name in
+            PTAB decision records.
+          </div>
+          {% endif %}
         {% endif %}
         <details>
           <summary>Why this</summary>
           <dl class="reasoning">
             <dt>What this shows</dt>
-            <dd>PTAB appeal decisions where the underlying application number matches one in this examiner's docket. Deduplicated to one final decision per app (latest <code>decisionIssueDate</code>).</dd>
+            <dd>PTAB appeal decisions found via two strategies: (1) docket join — matching application numbers in this examiner's docket, and (2) examiner name search — free-text search for the examiner's name across all PTAB decisions, filtered by art unit, capturing historical appeals outside the docket window. Deduplicated to one final decision per app (latest <code>decisionIssueDate</code>).</dd>
             <dt>Threshold</dt>
             <dd>{{ ap.outcome_distribution.threshold }}</dd>
             <dt>What would change it</dt>
@@ -1071,7 +1079,7 @@
           <li><strong>Examiner's docket</strong> — retrieved via ODP patent application search, filtered by <code>examinerNameText</code> and <code>groupArtUnitNumber</code>. This field reflects the <em>current</em> examiner assignment only; applications reassigned to other examiners are not visible.</li>
           <li><strong>Rejection data</strong> — retrieved from the DSAPI <code>oa_rejections</code> endpoint. Coverage begins <strong>June 2018</strong> with a ~180-day lag from current date. Rejections before June 2018 are not in this dataset.</li>
           <li><strong>Citation data</strong> — retrieved from the DSAPI <code>oa_citations</code> endpoint. Coverage varies by case. Only examiner-cited and OA-cited references are counted; applicant-submitted IDS references are excluded.</li>
-          <li><strong>Appeal data</strong> — retrieved from the ODP PTAB appeal decisions endpoint, joined to the docket by application number.</li>
+          <li><strong>Appeal data</strong> — retrieved from the ODP PTAB appeal decisions endpoint via two strategies: (1) docket join by application number for cases in the current window, and (2) examiner name search across all PTAB decisions to capture historical appeals on older cases outside the docket window. Name-search results are filtered by art unit to avoid false positives.</li>
           <li><strong>Status classification</strong> — the "allowed / pending / abandoned" bucketing is a heuristic based on keyword matching against the <code>applicationStatusDescriptionText</code> field. It is not legally definitive. "Allowed" includes cases with a Notice of Allowance even if the issue fee hasn't been paid. Verify critical dispositions against <a href="https://patentcenter.uspto.gov" style="color: var(--accent);">USPTO Patent Center</a>.</li>
         </ul>
         <p style="margin-top: 12px;"><strong>What this tool does NOT provide:</strong> legal advice, predictions with guaranteed accuracy, or access to non-public prosecution data. This tool surfaces patterns from public data to support — not replace — the attorney's professional judgment.</p>

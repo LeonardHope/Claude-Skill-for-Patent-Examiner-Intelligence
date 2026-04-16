@@ -331,7 +331,7 @@ def profile_examiner(
     # application number. This is one of the few "free" lookups in the
     # design: the PTAB endpoint supports batched field-scoped queries, so
     # the whole docket costs 2-5 extra API calls regardless of size.
-    appeal_posture = fetch_appeal_posture(all_apps)
+    appeal_posture = fetch_appeal_posture(all_apps, examiner=examiner, art_unit=art_unit)
     api_calls.extend(appeal_posture.get("api_calls", []))
 
     # §1 Rejection Fingerprint — per-app iteration through the rejections
