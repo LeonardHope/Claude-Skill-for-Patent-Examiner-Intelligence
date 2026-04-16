@@ -211,6 +211,7 @@ def profile_examiner(
     use_cache: bool = True,
     page_size: int = 100,
     max_apps: int = 1000,
+    max_101_examples: int = 10,
 ) -> dict:
     """Build a profile dict for a USPTO examiner in a given art unit.
 
@@ -466,6 +467,7 @@ def profile_examiner(
     try:
         verbatim = fetch_verbatim_plays(
             all_apps, winning, rejection_fingerprint, verbose=True,
+            max_101_examples=max_101_examples,
         )
         api_calls.extend(verbatim.get("api_calls", []))
         profile["verbatim_plays"] = verbatim

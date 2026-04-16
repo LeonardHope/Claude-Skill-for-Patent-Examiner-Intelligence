@@ -88,10 +88,15 @@ examiner = ctx["examiner"]      # e.g. "RICKS, DONNA J"
 art_unit = ctx["art_unit"]      # e.g. "2618"
 
 # Build the profile (data layer, no LLM calls from Python)
+# max_101_examples controls how many §101-overcoming amendments are
+# retrieved and embedded in the dashboard (default 10). Higher = more
+# examples but slower build and larger file. Ask the user if they
+# want more ("how many §101 examples would you like? default is 10").
 profile = profile_examiner(
     examiner=examiner,
     art_unit=art_unit,
     years=5,
+    max_101_examples=10,  # default; set to 0 for unlimited
 )
 
 # Render the dashboard (writes to output/<cache_key>.html)

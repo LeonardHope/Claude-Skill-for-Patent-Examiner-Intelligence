@@ -155,6 +155,7 @@ def fetch_verbatim_plays(
     winning_patterns: dict,
     rejection_fingerprint: dict,
     verbose: bool = False,
+    max_101_examples: int = 10,
 ) -> dict:
     """Download and OCR the applicant's winning responses.
 
@@ -163,6 +164,10 @@ def fetch_verbatim_plays(
         winning_patterns: The winning patterns dict (for document identification).
         rejection_fingerprint: The rejection fingerprint dict (for per_app_bases).
         verbose: Print progress to stderr.
+        max_101_examples: Maximum number of §101-overcoming amendments to
+            retrieve. Only allowed apps that had §101 rejections are
+            candidates; they're sorted most-recent-first and capped at
+            this limit. Set to 0 for unlimited.
 
     Returns:
         A verbatim plays dict with:
@@ -178,6 +183,19 @@ def fetch_verbatim_plays(
         return _empty_plays()
 
     per_app_bases = rejection_fingerprint.get("per_app_bases", {})
+
+    # Only process allowed apps that had §101 rejections — the only
+    # basis we track verbatim amendments for. Sort most-recent first
+    # (most relevant to the user's current prosecution), then cap.
+    allowed_apps = [
+        a for a in allowed_apps
+        if "101" in per_app_bases.get(a.get("application_number", ""), [])
+    ]
+    allowed_apps.sort(
+        key=lambda a: a.get("filing_date", "") or "", reverse=True,
+    )
+    if max_101_examples > 0:
+        allowed_apps = allowed_apps[:max_101_examples]
     api_calls = []
     plays = []
 
