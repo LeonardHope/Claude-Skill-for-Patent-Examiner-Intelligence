@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ profile.examiner }} — Patent Examiner Intelligence (AU {{ profile.art_unit }})</title>
+  <style>
+    /* ──────────────────────────────────────────────────────────────
+       Modern analytics product aesthetic
+       Clean sans-serif, card-based layout, semantic color, large
+       hero metrics. Designed to look high-end when screen-shared.
+       ────────────────────────────────────────────────────────────── */
+    :root {
+      --bg: #f6f7f9;
+      --card-bg: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-light: #dbeafe;
+      --allowed: #10b981;
+      --allowed-bg: #ecfdf5;
+      --pending: #f59e0b;
+      --pending-bg: #fffbeb;
+      --abandoned: #ef4444;
+      --abandoned-bg: #fef2f2;
+      --other: #94a3b8;
+      --other-bg: #f8fafc;
+      --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 32px 24px 64px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    /* Header strip */
+    .header {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 36px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 32px;
+    }
+    .header-meta .eyebrow {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .header-meta h1 {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+      line-height: 1.1;
+    }
+    .header-meta .subtitle {
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+    .header-meta .subtitle strong { color: var(--text); font-weight: 600; }
+    .header-meta .caveat {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-top: 10px;
+      font-style: italic;
+      max-width: 620px;
+      line-height: 1.5;
+    }
+    .hero-stats {
+      display: flex;
+      gap: 48px;
+      align-items: flex-start;
+    }
+    .hero-stat { text-align: right; }
+    .hero-stat .number {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-stat .label {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    /* Card grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card h2 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 20px;
+    }
+    .chart { height: 280px; }
+    .card.full-width { grid-column: 1 / -1; }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      border-bottom: 2px solid var(--border);
+    }
+    td {
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      font-size: 15px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg); }
+    td code {
+      font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    /* Status badges */
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      line-height: 1.4;
+    }
+    .badge-allowed { background: var(--allowed-bg); color: var(--allowed); }
+    .badge-pending { background: var(--pending-bg); color: var(--pending); }
+    .badge-abandoned { background: var(--abandoned-bg); color: var(--abandoned); }
+    .badge-other { background: var(--other-bg); color: var(--other); }
+
+    /* Appeal posture panel */
+    .appeal-hero {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .appeal-hero .rate {
+      font-size: 44px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .appeal-hero .rate.muted { color: var(--text-muted); }
+    .appeal-hero .fraction {
+      font-size: 15px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .appeal-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 20px;
+      font-size: 13px;
+    }
+    .appeal-stats .label {
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 10px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .appeal-stats .value {
+      font-weight: 600;
+      color: var(--text);
+      font-size: 15px;
+    }
+    .appeal-stats .value.small {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .appeal-caveat {
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: var(--pending-bg);
+      border-left: 3px solid var(--pending);
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .appeal-empty {
+      padding: 28px 4px;
+      color: var(--text-muted);
+      font-size: 14px;
+      text-align: center;
+      font-style: italic;
+      line-height: 1.6;
+    }
+    .appeal-empty strong { color: var(--text); font-style: normal; }
+
+    /* "Why" reasoning trace disclosure */
+    details {
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--accent);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      list-style: none;
+      user-select: none;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::before {
+      content: '▸ ';
+      display: inline-block;
+      transition: transform 0.15s;
+    }
+    details[open] summary::before {
+      transform: rotate(90deg);
+    }
+    details summary:hover { color: var(--text); }
+    .reasoning {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-top: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .reasoning dt {
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 10px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .reasoning dt:first-child { margin-top: 0; }
+    .reasoning dd {
+      color: var(--text-muted);
+      margin-left: 0;
+      margin-top: 4px;
+    }
+    .reasoning dd code {
+      background: var(--card-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 12px;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Confidence banner */
+    .confidence-banner {
+      padding: 24px 28px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .confidence-banner.high { background: var(--allowed-bg); border-left: 4px solid var(--allowed); }
+    .confidence-banner.medium { background: var(--pending-bg); border-left: 4px solid var(--pending); }
+    .confidence-banner.low { background: var(--abandoned-bg); border-left: 4px solid var(--abandoned); }
+    .confidence-banner .level {
+      font-weight: 800;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .confidence-banner.high .level { color: var(--allowed); }
+    .confidence-banner.medium .level { color: var(--pending); }
+    .confidence-banner.low .level { color: var(--abandoned); }
+    .confidence-banner ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .confidence-banner li {
+      padding: 4px 0;
+      color: var(--text);
+      position: relative;
+      padding-left: 20px;
+    }
+    .confidence-banner li::before {
+      content: '•';
+      position: absolute;
+      left: 4px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .confidence-banner li .flag-label {
+      font-weight: 700;
+    }
+    .confidence-banner li .flag-desc {
+      color: var(--text-muted);
+    }
+
+    /* Download buttons */
+    .download-bar {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-bottom: 24px;
+    }
+    .download-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .download-btn:hover { background: var(--bg); border-color: var(--accent); color: var(--accent); }
+
+    /* Drill-down overlay panel */
+    .drilldown-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.4);
+      z-index: 1000;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 60px 24px;
+      overflow-y: auto;
+    }
+    .drilldown-overlay.active { display: flex; }
+    .drilldown-panel {
+      background: var(--card-bg);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+      max-width: 800px;
+      width: 100%;
+      max-height: 80vh;
+      overflow-y: auto;
+      padding: 32px;
+    }
+    .drilldown-panel h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .drilldown-panel .subtitle {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+    .drilldown-panel .close-btn {
+      float: right;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    .drilldown-panel .close-btn:hover { background: var(--bg); color: var(--text); }
+    .drilldown-panel table { margin-top: 12px; }
+    .drilldown-panel .provenance {
+      margin-top: 20px;
+      padding: 16px;
+      background: var(--bg);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+    .drilldown-panel .provenance dt {
+      font-weight: 700;
+      color: var(--text);
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      margin-top: 8px;
+    }
+    .drilldown-panel .provenance dt:first-child { margin-top: 0; }
+
+    /* Print styles */
+    @media print {
+      body { padding: 0; background: #fff; }
+      .download-bar { display: none; }
+      .confidence-banner { break-inside: avoid; }
+      .card { break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }
+      .header { box-shadow: none; }
+      details { display: block; }
+      details[open] .reasoning { display: block; }
+      .chart { page-break-inside: avoid; }
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .footer code {
+      background: var(--card-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'SF Mono', Monaco, monospace;
+      border: 1px solid var(--border);
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Download bar                                                #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="download-bar">
+      <button class="download-btn" onclick="downloadHTML()">&#11015; Download HTML</button>
+      <button class="download-btn" onclick="window.print()">&#128424; Print / PDF</button>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Header strip: examiner identity + hero metrics              #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="header">
+      <div class="header-meta">
+        <div class="eyebrow">Patent Examiner Intelligence</div>
+        <h1>{{ profile.examiner }}</h1>
+        <div class="subtitle">
+          <strong>Art Unit {{ profile.art_unit }}</strong>
+          {% if profile.effective_date_range and profile.effective_date_range.pretty_from %}
+          &nbsp;·&nbsp;
+          Docket covers
+          <strong>{{ profile.effective_date_range.pretty_from }} – {{ profile.effective_date_range.pretty_to }}</strong>
+          ({{ profile.effective_date_range.span_description }})
+          {% else %}
+          &nbsp;·&nbsp; No applications in window
+          {% endif %}
+        </div>
+        <div class="caveat">
+          The ODP API surfaces only the <em>current</em> examiner assignment for each case —
+          any applications this examiner worked on that have since been reassigned are
+          not visible here.
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="number">{{ profile.metrics.sample_size.value }}</div>
+          <div class="label">Applications<br>in Window</div>
+        </div>
+        <div class="hero-stat">
+          <div class="number">{{ profile.metrics.total_in_api.value }}</div>
+          <div class="label">Total<br>in API</div>
+        </div>
+      </div>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  §7 Confidence banner — red flags and data quality           #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.confidence %}
+    {% set conf = profile.confidence %}
+    <div class="confidence-banner {{ conf.overall.value }}">
+      <div class="level">{{ conf.overall.value }} confidence</div>
+      <ul>
+        <li>
+          <span class="flag-label">Sample size:</span>
+          <span class="flag-desc">{{ conf.sample_size_assessment }}</span>
+        </li>
+        {% for flag in conf.red_flags %}
+        <li>
+          <span class="flag-label">{{ flag.label }}:</span>
+          <span class="flag-desc">{{ flag.description }}</span>
+        </li>
+        {% endfor %}
+        {% if conf.data_freshness %}
+        <li>
+          <span class="flag-label">Most recent activity:</span>
+          <span class="flag-desc">Last rejection mailed {{ conf.data_freshness.pretty }} ({{ conf.data_freshness.age_days }} days ago)</span>
+        </li>
+        {% endif %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Action Kits — data-driven recommendations                   #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.action_kits %}
+    {% set kits = profile.action_kits %}
+    <div class="grid">
+      {% for kit_name, kit_label, kit_icon in [
+        ('response_kit', 'Response Strategy', '&#9998;'),
+        ('interview_kit', 'Interview Value', '&#128172;'),
+        ('strategic_kit', 'Appeal / RCE Strategy', '&#9878;'),
+        ('expectations_kit', 'What to Expect', '&#128161;')
+      ] %}
+      {% set recs = kits.get(kit_name, []) %}
+      {% if recs %}
+      <div class="card">
+        <h2>{{ kit_icon|safe }} {{ kit_label }}</h2>
+        {% for rec in recs %}
+        <div style="margin-bottom: 16px; padding-bottom: 16px; {% if not loop.last %}border-bottom: 1px solid var(--border);{% endif %}">
+          <div style="font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.4; margin-bottom: 6px;">
+            {{ rec.recommendation }}
+          </div>
+          <div style="font-size: 14px; color: var(--text-muted); line-height: 1.5;">
+            {{ rec.evidence }}
+          </div>
+          <div style="margin-top: 6px;">
+            <span class="badge {% if rec.confidence == 'high' %}badge-allowed{% elif rec.confidence == 'medium' %}badge-pending{% else %}badge-other{% endif %}" style="font-size: 10px;">
+              {{ rec.confidence }} confidence
+            </span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Charts grid: status breakdown + filings by year             #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="grid">
+      <div class="card">
+        <h2>Status Breakdown</h2>
+        <div id="chart-status" class="chart"></div>
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>Threshold</dt>
+            <dd>{{ profile.metrics.status_breakdown.threshold }}</dd>
+            <dt>What would change it</dt>
+            <dd>{{ profile.metrics.status_breakdown.what_would_change_it }}</dd>
+            <dt>Source call</dt>
+            <dd><code>{{ profile.metrics.status_breakdown.source_calls[0] }}</code></dd>
+          </dl>
+        </details>
+      </div>
+
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  §5 Appeal Posture — PTAB decisions on this docket            #}
+      {# ──────────────────────────────────────────────────────────── #}
+      <div class="card">
+        <h2>Appeal Posture (PTAB)</h2>
+        {% set ap = profile.appeal_posture %}
+        {% if ap.appeals_found == 0 %}
+          <div class="appeal-empty">
+            <strong>No PTAB appeal decisions found.</strong><br>
+            Searched both the current docket and the examiner's historical
+            appeal record. Applicants may resolve via RCE rather than
+            appealing, or appeals are still pending decision.
+          </div>
+        {% else %}
+          <div class="appeal-hero">
+            {% if ap.reversal_rate is not none %}
+              <div class="rate{% if ap.small_sample %} muted{% endif %}">
+                {{ (ap.reversal_rate * 100) | round(0, 'floor') | int }}%
+              </div>
+              <div class="fraction">
+                reversal rate &middot;
+                {{ ap.outcome_distribution.value.get('Reversed', 0) }} of
+                {{ ap.appeals_found }} decided
+              </div>
+            {% else %}
+              <div class="rate muted">—</div>
+              <div class="fraction">no decided appeals yet</div>
+            {% endif %}
+          </div>
+          <div class="appeal-stats">
+            <div>
+              <div class="label">Appeal Rate</div>
+              <div class="value">
+                {{ (ap.appeal_rate * 100) | round(1) }}% &middot;
+                {{ ap.appeals_found }} of {{ ap.total_apps }} apps
+              </div>
+            </div>
+            <div>
+              <div class="label">Outcomes</div>
+              <div class="value small">
+                {% for outcome, count in ap.outcome_distribution.value.items() %}
+                  {{ outcome }}: <strong>{{ count }}</strong>{% if not loop.last %} &middot; {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            {% if ap.grounds_distribution.value %}
+            <div style="grid-column: 1 / -1;">
+              <div class="label">Grounds Ruled On</div>
+              <div class="value small">
+                {% for ground, count in ap.grounds_distribution.value.items() %}
+                  {{ ground }}: <strong>{{ count }}</strong>{% if not loop.last %} &middot; {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+          </div>
+          {% if ap.small_sample %}
+          <div class="appeal-caveat">
+            <strong>Small sample:</strong> fewer than 10 decided appeals.
+            Reversal rate and ground distribution are not statistically
+            reliable at this sample size. Use directionally, not as a
+            prediction.
+          </div>
+          {% endif %}
+          {% if ap.includes_historical %}
+          <div class="appeal-caveat">
+            <strong>Includes historical appeals</strong> from cases outside
+            the current docket window, found via the examiner's name in
+            PTAB decision records.
+          </div>
+          {% endif %}
+        {% endif %}
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>What this shows</dt>
+            <dd>PTAB appeal decisions found via two strategies: (1) docket join — matching application numbers in this examiner's docket, and (2) examiner name search — free-text search for the examiner's name across all PTAB decisions, filtered by art unit, capturing historical appeals outside the docket window. Deduplicated to one final decision per app (latest <code>decisionIssueDate</code>).</dd>
+            <dt>Threshold</dt>
+            <dd>{{ ap.outcome_distribution.threshold }}</dd>
+            <dt>What would change it</dt>
+            <dd>{{ ap.outcome_distribution.what_would_change_it }}</dd>
+            <dt>Source call</dt>
+            <dd><code>{{ ap.outcome_distribution.source_calls[0] if ap.outcome_distribution.source_calls else '(none — empty docket)' }}</code></dd>
+          </dl>
+        </details>
+      </div>
+
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  §4 Disposition Stats — allowance rate + histogram            #}
+      {# ──────────────────────────────────────────────────────────── #}
+      {% set ds = profile.disposition_stats %}
+      {% if ds %}
+      <div class="card">
+        <h2>Disposition</h2>
+        <div style="display: flex; gap: 32px; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap;">
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--allowed);">{{ (ds.allowance_rate.value * 100) | round(1) }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Allowance<br>Rate</div>
+          </div>
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--abandoned);">{{ (ds.abandonment_rate.value * 100) | round(1) }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Abandonment<br>Rate</div>
+          </div>
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent);">{{ (ds.first_action_allowance_rate.value * 100) | round(1) }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">First-Action<br>Allowance</div>
+          </div>
+        </div>
+        {% if ds.actions_to_allowance_histogram.value %}
+        <h2 style="margin-top: 8px;">Actions to Allowance</h2>
+        <div id="chart-actions-histogram" class="chart" style="height: 200px;"></div>
+        {% endif %}
+
+        {# RCE histogram + hero stats — how many RCE cycles to reach allowance #}
+        {% set wp = profile.winning_patterns %}
+        {% if wp and wp.rce_histogram_allowed and wp.rce_histogram_allowed.value %}
+        <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);">
+          <div style="display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px;">
+            <div>
+              <div style="font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent);">{{ wp.avg_rces_to_allowance.value | round(1) }}</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Avg RCEs<br>to Allowance</div>
+            </div>
+            <div>
+              <div style="font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums;">{{ (wp.rce_required_rate_in_allowed.value * 100) | round(0) | int }}%</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Allowed cases<br>needing ≥1 RCE</div>
+            </div>
+          </div>
+          <h2>RCE Cycles to Allowance</h2>
+          <div id="chart-rce-histogram" class="chart" style="height: 200px;"></div>
+          <p style="margin-top: 8px; font-size: 12px; color: var(--text-muted);">Allowed apps bucketed by total RCE count in the file wrapper.</p>
+        </div>
+        {% endif %}
+
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>What this shows</dt>
+            <dd>{{ ds.allowance_rate.threshold }}</dd>
+            <dt>First-action allowance</dt>
+            <dd>{{ ds.first_action_allowance_rate.threshold }}</dd>
+            <dt>Actions-to-allowance</dt>
+            <dd>{{ ds.actions_to_allowance_histogram.threshold }}</dd>
+            {% if wp and wp.rce_histogram_allowed and wp.rce_histogram_allowed.value %}
+            <dt>RCE histogram</dt>
+            <dd>{{ wp.rce_histogram_allowed.threshold }}</dd>
+            <dt>Avg RCEs to allowance</dt>
+            <dd>{{ wp.avg_rces_to_allowance.threshold }}</dd>
+            {% endif %}
+          </dl>
+        </details>
+      </div>
+      {% endif %}
+
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  Continuity Chains — parentage + outcome breakdown           #}
+      {# ──────────────────────────────────────────────────────────── #}
+      {% set cn = profile.continuity %}
+      {% if cn and cn.total_apps_processed > 0 %}
+      <div class="card">
+        <h2>Continuity Chains</h2>
+        <div style="display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent);">{{ (cn.continuation_dependency_rate.value * 100) | round(0) | int }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Docket is<br>continuations</div>
+          </div>
+        </div>
+
+        <h2 style="margin-top: 8px;">Outcome by Parentage</h2>
+        <table class="applist" style="margin-top: 12px;">
+          <thead>
+            <tr>
+              <th style="text-align: left;">Parentage</th>
+              <th style="text-align: right;">Total</th>
+              <th style="text-align: right;">Allowed</th>
+              <th style="text-align: right;">Pending</th>
+              <th style="text-align: right;">Abandoned</th>
+              <th style="text-align: right;">Allow %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ptype, counts in cn.outcome_by_parentage.value.items() %}
+            <tr>
+              <td>{{ ptype }}</td>
+              <td style="text-align: right;">{{ counts.total }}</td>
+              <td style="text-align: right; color: var(--allowed); font-weight: 600;">{{ counts.allowed }}</td>
+              <td style="text-align: right; color: var(--pending);">{{ counts.pending }}</td>
+              <td style="text-align: right; color: var(--abandoned);">{{ counts.abandoned }}</td>
+              <td style="text-align: right; font-weight: 700;">{{ (counts.allowance_rate * 100) | round(0) | int }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>Parentage distribution</dt>
+            <dd>{{ cn.parentage_distribution.threshold }}</dd>
+            <dt>Continuation dependency rate</dt>
+            <dd>{{ cn.continuation_dependency_rate.threshold }}</dd>
+            <dt>Outcome by parentage</dt>
+            <dd>{{ cn.outcome_by_parentage.threshold }}</dd>
+          </dl>
+        </details>
+      </div>
+      {% endif %}
+
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  RCE Outcomes — did applicants RCE and still abandon?        #}
+      {# ──────────────────────────────────────────────────────────── #}
+      {% set rp = profile.rce_patterns %}
+      {% if rp and rp.outcome_by_rce_count and rp.outcome_by_rce_count.value %}
+      <div class="card">
+        <h2>RCE Outcomes</h2>
+        <div style="display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--abandoned);">{{ (rp.abandoned_with_rce_rate.value * 100) | round(0) | int }}%</div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Of abandoned<br>had filed RCE</div>
+          </div>
+        </div>
+
+        <h2 style="margin-top: 8px;">Outcome by RCE Count</h2>
+        <table class="applist" style="margin-top: 12px;">
+          <thead>
+            <tr>
+              <th style="text-align: left;">RCE Count</th>
+              <th style="text-align: right;">Total</th>
+              <th style="text-align: right;">Allowed</th>
+              <th style="text-align: right;">Abandoned</th>
+              <th style="text-align: right;">Allow %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bucket, counts in rp.outcome_by_rce_count.value.items() %}
+            <tr>
+              <td>{{ bucket }} RCE{% if bucket != '1' %}s{% endif %}</td>
+              <td style="text-align: right;">{{ counts.total }}</td>
+              <td style="text-align: right; color: var(--allowed); font-weight: 600;">{{ counts.allowed }}</td>
+              <td style="text-align: right; color: var(--abandoned);">{{ counts.abandoned }}</td>
+              <td style="text-align: right; font-weight: 700;">{{ (counts.allowance_rate * 100) | round(0) | int }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>Abandoned-after-RCE rate</dt>
+            <dd>{{ rp.abandoned_with_rce_rate.threshold }}</dd>
+            <dt>Outcome by RCE count</dt>
+            <dd>{{ rp.outcome_by_rce_count.threshold }}</dd>
+          </dl>
+        </details>
+      </div>
+      {% endif %}
+
+      {# ──────────────────────────────────────────────────────────── #}
+      {#  §1 Rejection Fingerprint — statutory basis distribution     #}
+      {# ──────────────────────────────────────────────────────────── #}
+      <div class="card">
+        <h2>Rejection Fingerprint</h2>
+        {% set rf = profile.rejection_fingerprint %}
+        {% if rf.total_rejections == 0 %}
+          <div class="appeal-empty">
+            <strong>No rejection data available.</strong><br>
+            Either no rejections have been recorded in the DSAPI for this
+            examiner's docket, or the data hasn't been indexed yet.
+          </div>
+        {% else %}
+          <div style="display: flex; gap: 32px; align-items: flex-start; margin-bottom: 16px;">
+            <div>
+              <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums;">{{ rf.total_oas }}</div>
+              <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 6px;">Office<br>Actions</div>
+            </div>
+            <div>
+              <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums;">{{ rf.total_apps_with_rejections }}</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Apps with<br>Rejections</div>
+            </div>
+            <div>
+              <div style="font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums;">{{ (rf.multi_basis_rate.value * 100) | round(0) | int }}%</div>
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-top: 6px;">Multi-basis<br>Rate</div>
+            </div>
+          </div>
+          <div id="chart-rejection" class="chart"></div>
+        {% endif %}
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>What this shows</dt>
+            <dd>{{ rf.rejections_by_basis.threshold }}</dd>
+            <dt>What would change it</dt>
+            <dd>{{ rf.rejections_by_basis.what_would_change_it }}</dd>
+            <dt>Source call</dt>
+            <dd><code>{{ rf.rejections_by_basis.source_calls[0] if rf.rejections_by_basis.source_calls else '(none)' }}</code></dd>
+          </dl>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Cases Examined by Filing Year</h2>
+        <div id="chart-filings" class="chart"></div>
+        <details>
+          <summary>Why this</summary>
+          <dl class="reasoning">
+            <dt>What this shows</dt>
+            <dd>Every application currently assigned to <strong>{{ profile.examiner }}</strong> in <code>AU {{ profile.art_unit }}</code>, grouped by the year the application was originally filed with the USPTO. "Filing year" is when the applicant submitted the case — which is typically 1–2 years before the examiner was actually docketed to it.</dd>
+            <dt>What would change it</dt>
+            <dd>{{ profile.metrics.sample_size.what_would_change_it }}</dd>
+            <dt>Source call</dt>
+            <dd><code>{{ profile.metrics.sample_size.source_calls[0] }}</code></dd>
+          </dl>
+        </details>
+      </div>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  §6 Twin Cases — structurally similar cases in the docket    #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.twin_cases and profile.twin_cases.twins_found > 0 %}
+    {% set tc = profile.twin_cases %}
+    <div class="card full-width">
+      <h2>Your Case Specifically — {{ tc.twins_found }} Twin Cases</h2>
+      <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
+        <strong>What is a twin case?</strong> These are applications in this examiner's docket that share the same technology classification (CPC: {{ tc.user_cpc | join(', ') }}) as your case. Because they're in the same technology area and examined by the same person, their outcomes are the best available predictor of what may happen with your application.
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>App Number</th>
+            <th>Title</th>
+            <th>Filed</th>
+            <th>Outcome</th>
+            <th>OAs</th>
+            <th>Winning Move</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for twin in tc.twins.value %}
+          <tr>
+            <td><a href="https://patentcenter.uspto.gov/applications/{{ twin.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none;"><code>{{ twin.application_number }}</code></a></td>
+            <td>{{ (twin.title or '')|truncate(45, true, '…') }}</td>
+            <td>{{ twin.filing_date }}</td>
+            <td><span class="badge badge-{{ twin.status_bucket }}">{{ twin.status_bucket }}</span></td>
+            <td style="font-variant-numeric: tabular-nums; font-weight: 600;">{{ twin.oa_count }}</td>
+            <td>
+              {% if twin.winning_pattern %}
+                <span class="badge badge-allowed" style="font-size: 11px;">{{ twin.winning_pattern }}</span>
+              {% else %}
+                <span style="color: var(--text-muted);">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if tc.recommended_pattern.value.pattern %}
+      <div style="margin-top: 20px; padding: 16px 20px; background: var(--allowed-bg); border-left: 3px solid var(--allowed); border-radius: 4px; font-size: 15px; line-height: 1.5;">
+        <strong>Recommended approach:</strong> {{ tc.recommended_pattern.value.pattern }}
+        ({{ tc.recommended_pattern.value.count }} of {{ tc.recommended_pattern.value.total_allowed_twins }} allowed twins used this approach)
+      </div>
+      {% endif %}
+      <div style="margin-top: 16px; font-size: 14px; color: var(--text-muted);">
+        <strong>Twin-case outcome distribution:</strong>
+        {% for bucket, count in tc.predicted_outcome.value.items() %}
+          {{ bucket }}: <strong>{{ count }}</strong>{% if not loop.last %} · {% endif %}
+        {% endfor %}
+      </div>
+      <details>
+        <summary>Why this</summary>
+        <dl class="reasoning">
+          <dt>What this shows</dt>
+          <dd>{{ tc.twins.threshold }}</dd>
+          <dt>What would change it</dt>
+          <dd>{{ tc.twins.what_would_change_it }}</dd>
+        </dl>
+      </details>
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Winning Patterns — basis-specific + per-case detail         #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.winning_patterns and profile.winning_patterns.total_allowed_analyzed > 0 %}
+    {% set wp = profile.winning_patterns %}
+    <div class="card full-width">
+      <h2>How Applicants Overcame Rejections ({{ wp.total_allowed_analyzed }} allowed cases analyzed)</h2>
+      <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
+        For each allowed case, the tool examined the file wrapper documents between the last rejecting office action and the Notice of Allowance to identify what the applicant did to get allowed. The breakdown below shows how applicants overcame <strong>each type of rejection</strong> with this specific examiner.
+      </div>
+
+      {# Per-basis breakdown — the high-value insight #}
+      {% if wp.basis_breakdown and wp.basis_breakdown.value %}
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 24px;">
+        {% for basis, data in wp.basis_breakdown.value.items() %}
+        <div style="background: var(--bg); border-radius: 12px; padding: 20px;">
+          <div style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">
+            Overcoming §{{ basis }}
+            <span style="font-size: 13px; font-weight: 500; color: var(--text-muted); margin-left: 8px;">{{ data.total }} allowed case{{ 's' if data.total != 1 }} had this rejection</span>
+          </div>
+          <div style="font-size: 14px; line-height: 1.8;">
+            {% for pattern, count in data.pattern_distribution.items() %}
+            <div>
+              <strong>{{ count }}</strong> of {{ data.total }}
+              <span style="color: var(--text-muted);">→</span>
+              {{ pattern }}
+            </div>
+            {% endfor %}
+          </div>
+          <div style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">
+            Interview used: <strong>{{ (data.interview_rate * 100) | round(0) | int }}%</strong> ·
+            Claims changed: <strong>{{ (data.claims_change_rate * 100) | round(0) | int }}%</strong>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {# Per-case detail table #}
+      <h2 style="margin-top: 8px;">Per-Case Detail</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>App Number</th>
+            <th>Title</th>
+            <th>Path to Allowance</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in wp.patterns %}
+          <tr>
+            <td><a href="https://patentcenter.uspto.gov/applications/{{ p.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none;"><code>{{ p.application_number }}</code></a></td>
+            <td>{{ (p.title or '')|truncate(50, true, '…') }}</td>
+            <td><span class="badge badge-allowed" style="font-size: 11px;">{{ p.pattern.primary }}</span></td>
+            <td style="font-size: 13px; color: var(--text-muted);">
+              {% if p.pattern.had_interview %}Interview{% endif %}
+              {% if p.pattern.had_claims_change %}{% if p.pattern.had_interview %} + {% endif %}Claims amended{% endif %}
+              {% if p.pattern.had_rce %}{% if p.pattern.had_interview or p.pattern.had_claims_change %} + {% endif %}RCE{% endif %}
+              {% if p.pattern.had_after_final %}{% if p.pattern.had_interview or p.pattern.had_claims_change or p.pattern.had_rce %} + {% endif %}After-final{% endif %}
+              {% if not p.pattern.had_interview and not p.pattern.had_claims_change and not p.pattern.had_rce and not p.pattern.had_after_final %}
+                {% if p.pattern.primary == 'first-action allowance' %}No rejection issued{% else %}—{% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <details>
+        <summary>Why this</summary>
+        <dl class="reasoning">
+          <dt>What this shows</dt>
+          <dd>{{ wp.primary_pattern_distribution.threshold }}</dd>
+          <dt>Basis-specific breakdown</dt>
+          <dd>{{ wp.basis_breakdown.threshold if wp.basis_breakdown else 'Not available — no per-app rejection basis data.' }}</dd>
+          <dt>V2 improvement</dt>
+          <dd>V2 will add the <em>verbatim amendment language</em> that applicants used — not just the type of action (amendment vs interview) but the exact claim language that succeeded. This is especially valuable for §101 where the specific limitations that satisfy "significantly more" or "practical application" vary widely by examiner.</dd>
+        </dl>
+      </details>
+    </div>
+    {% elif profile.winning_patterns and profile.winning_patterns.total_allowed_analyzed == 0 %}
+    <div class="card full-width">
+      <h2>How Applicants Overcame Rejections</h2>
+      <div class="appeal-empty">
+        <strong>No allowed cases to analyze.</strong><br>
+        This examiner has zero allowances in the current docket, so there are no winning patterns to extract.
+      </div>
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  V2: Verbatim Winning Plays — what applicants actually said  #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {# Claude's §101 synthesis — the big value-add. Generated by Claude #}
+    {# in conversation and passed via the narrative parameter. Appears   #}
+    {# permanently in the dashboard HTML even when emailed.              #}
+    {% if narrative.get('synthesis_101') %}
+    <div class="card full-width" style="background: var(--allowed-bg); border-left: 4px solid var(--allowed);">
+      <h2 style="color: var(--allowed);">§101 Amendment Analysis</h2>
+      <div style="font-size: 15px; line-height: 1.8; color: var(--text); white-space: pre-wrap;">{{ narrative.synthesis_101 }}</div>
+      <div style="margin-top: 16px; font-size: 12px; color: var(--text-muted); font-style: italic;">Analysis generated by Claude based on OCR'd claim texts from this examiner's allowed cases.</div>
+    </div>
+    {% endif %}
+
+    {% if profile.verbatim_plays and profile.verbatim_plays.successful_extractions > 0 %}
+    {% set vp = profile.verbatim_plays %}
+    <div class="card full-width">
+      <h2>How Applicants Overcame §101 With This Examiner</h2>
+      <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
+        §101 (subject matter eligibility) rejections are the hardest to overcome because the examiner's threshold for what satisfies "practical application" or "significantly more" varies by examiner — unlike §102/§103 which depend on case-specific prior art. Below are the <strong>actual claim amendments that caused this examiner to withdraw §101</strong>, from cases that successfully overcame the rejection. The amendment shown is the one filed right before the OA that dropped §101. Pages are images of the claims as filed.
+      </div>
+
+      {% for basis, basis_plays in vp.plays_by_basis.value.items() %}
+      <div style="margin-bottom: 32px;">
+        <h2 style="margin-bottom: 16px; color: var(--text);">Amendment That Overcame §{{ basis }} — {{ basis_plays | length }} case{{ 's' if basis_plays | length != 1 }}</h2>
+        {% for play in basis_plays %}
+        <div style="background: var(--bg); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border-left: 4px solid var(--allowed);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <div>
+              <a href="https://patentcenter.uspto.gov/applications/{{ play.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 700;"><code>{{ play.application_number }}</code></a>
+              <span style="color: var(--text-muted); margin-left: 12px;">{{ play.title[:55] }}{% if play.title|length > 55 %}…{% endif %}</span>
+            </div>
+            <div style="text-align: right; font-size: 12px; color: var(--text-muted);">
+              Filed: {{ play.clm_date }}<br>
+              Window: {{ play.window }}
+            </div>
+          </div>
+          {% for img_b64 in play.page_images %}
+          <img src="data:image/jpeg;base64,{{ img_b64 }}" alt="Claims page {{ loop.index }} — App {{ play.application_number }}" style="width: 100%; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; box-shadow: var(--shadow-sm);">
+          {% endfor %}
+          <div style="font-size: 12px; color: var(--text-muted);">
+            Showing first {{ play.page_count }} page{{ 's' if play.page_count != 1 }} of the claims amendment. <a href="https://patentcenter.uspto.gov/applications/{{ play.application_number }}" target="_blank" style="color: var(--accent);">View full document on Patent Center →</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+
+      <details>
+        <summary>Why this</summary>
+        <dl class="reasoning">
+          <dt>What this shows</dt>
+          <dd>{{ vp.plays_by_basis.threshold }}</dd>
+          <dt>OCR accuracy</dt>
+          <dd>Text is extracted from USPTO PDF documents using Tesseract OCR at 300 DPI. Quality is generally high for electronically-filed documents but may contain minor errors for older scanned filings. Always verify critical language against the original on Patent Center.</dd>
+        </dl>
+      </details>
+    </div>
+    {% endif %}
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  §101 Synthesis — extracted claim 1 from overcoming amendments #}
+    {# ──────────────────────────────────────────────────────────── #}
+    {% if profile.synthesis_101 and profile.synthesis_101.total_cases > 0 %}
+    {% set syn = profile.synthesis_101 %}
+    <div class="card full-width">
+      <h2>§101 Amendment Pattern — Independent Claim 1 from {{ syn.total_cases }} Successful Cases</h2>
+      <div style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; max-width: 800px;">
+        Below is the independent claim 1 from each case where an applicant successfully overcame this examiner's §101 rejection. Reading across these claims reveals the structural pattern — what type of limitation this examiner accepts as satisfying subject matter eligibility. Use this to inform your own claim amendment strategy.
+      </div>
+
+      {% for case in syn.cases %}
+      <div style="background: var(--bg); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border-left: 4px solid var(--allowed);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div>
+            <a href="https://patentcenter.uspto.gov/applications/{{ case.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 700;"><code>{{ case.application_number }}</code></a>
+            <span style="color: var(--text-muted); margin-left: 12px;">{{ case.title[:55] }}{% if case.title|length > 55 %}…{% endif %}</span>
+          </div>
+          <span style="color: var(--text-muted); font-size: 12px;">{{ case.clm_date }}</span>
+        </div>
+        <div style="font-size: 13px; line-height: 1.8; color: var(--text); white-space: pre-wrap; font-family: 'SF Mono', Monaco, 'Courier New', monospace; max-height: 400px; overflow-y: auto; padding: 16px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;">{{ case.claim_1_text }}</div>
+      </div>
+      {% endfor %}
+
+      <details>
+        <summary>Why this</summary>
+        <dl class="reasoning">
+          <dt>What this shows</dt>
+          <dd>The independent claim 1 text from each case where an applicant successfully overcame this examiner's §101 rejection. The text is extracted via OCR from the CLM (claims) document filed in the window between the last OA with §101 and the first OA without it (or the NOA). Reading across these claims reveals what structural patterns this examiner accepts for §101.</dd>
+          <dt>How to use it</dt>
+          <dd>Look for common elements across the claims: Do they all add specific hardware? A particular data transformation? An unconventional technical step? The pattern that appears across multiple successful cases is likely what this examiner's §101 threshold requires. When invoked through Claude, the skill can generate a specific amendment suggestion for your claims based on this pattern.</dd>
+        </dl>
+      </details>
+    </div>
+    {% endif %}
+
+    {# §2 Citation Fingerprint REMOVED from dashboard.                #}
+    {# Reason: (1) cross-docket citation data is not actionable —    #}
+    {# examiners search based on claims, not habit. (2) Surfacing    #}
+    {# prior art references from other cases may create a Rule 56    #}
+    {# duty of disclosure if any are material to the user's case.    #}
+    {# Citation data is still computed in the profile dict for       #}
+    {# potential future use but is intentionally not rendered.        #}
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Recent applications table                                   #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="card">
+      <h2>Recent Applications &nbsp;·&nbsp; showing {{ recent_apps|length }} of {{ profile.metrics.sample_size.value }}</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>App Number</th>
+            <th>Title</th>
+            <th>Filed</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in recent_apps %}
+          <tr>
+            <td><a href="https://patentcenter.uspto.gov/applications/{{ app.application_number }}" target="_blank" style="color: var(--accent); text-decoration: none;"><code>{{ app.application_number }}</code></a></td>
+            <td>{{ (app.title or '')|truncate(70, true, '…') }}</td>
+            <td>{{ app.filing_date }}</td>
+            <td><span class="badge badge-{{ app.status_bucket }}">{{ app.status_bucket }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Data Methodology                                            #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="card" style="margin-top: 24px;">
+      <h2>Data Methodology &amp; Limitations</h2>
+      <div style="font-size: 13px; color: var(--text-muted); line-height: 1.7;">
+        <p>This profile is compiled from publicly available data on the <strong>USPTO Open Data Portal (ODP)</strong> and the <strong>DSAPI Office Actions</strong> endpoints. Every metric can be verified by clicking "Why this" on the corresponding chart or panel.</p>
+        <p style="margin-top: 12px;"><strong>Data sources and coverage:</strong></p>
+        <ul style="margin: 8px 0 0 20px;">
+          <li><strong>Examiner's docket</strong> — retrieved via ODP patent application search, filtered by <code>examinerNameText</code> and <code>groupArtUnitNumber</code>. This field reflects the <em>current</em> examiner assignment only; applications reassigned to other examiners are not visible.</li>
+          <li><strong>Rejection data</strong> — retrieved from the DSAPI <code>oa_rejections</code> endpoint. Coverage begins <strong>June 2018</strong> with a ~180-day lag from current date. Rejections before June 2018 are not in this dataset.</li>
+          <li><strong>Citation data</strong> — retrieved from the DSAPI <code>oa_citations</code> endpoint. Coverage varies by case. Only examiner-cited and OA-cited references are counted; applicant-submitted IDS references are excluded.</li>
+          <li><strong>Appeal data</strong> — retrieved from the ODP PTAB appeal decisions endpoint via two strategies: (1) docket join by application number for cases in the current window, and (2) examiner name search across all PTAB decisions to capture historical appeals on older cases outside the docket window. Name-search results are filtered by art unit to avoid false positives.</li>
+          <li><strong>Status classification</strong> — the "allowed / pending / abandoned" bucketing is a heuristic based on keyword matching against the <code>applicationStatusDescriptionText</code> field. It is not legally definitive. "Allowed" includes cases with a Notice of Allowance even if the issue fee hasn't been paid. Verify critical dispositions against <a href="https://patentcenter.uspto.gov" style="color: var(--accent);">USPTO Patent Center</a>.</li>
+        </ul>
+        <p style="margin-top: 12px;"><strong>What this tool does NOT provide:</strong> legal advice, predictions with guaranteed accuracy, or access to non-public prosecution data. This tool surfaces patterns from public data to support — not replace — the attorney's professional judgment.</p>
+      </div>
+    </div>
+
+    {# ──────────────────────────────────────────────────────────── #}
+    {#  Footer: provenance metadata                                 #}
+    {# ──────────────────────────────────────────────────────────── #}
+    <div class="footer">
+      Generated <code>{{ profile.generated_at }}</code>
+      &nbsp;·&nbsp;
+      {{ profile._meta.total_api_calls }} API call{% if profile._meta.total_api_calls != 1 %}s{% endif %}
+      in {{ profile._meta.total_duration_seconds }}s
+      {% if profile._meta.from_cache %}&nbsp;·&nbsp; <em>from cache</em>{% endif %}
+      <br>
+      Claude Skill for Patent Examiner Intelligence
+    </div>
+  </div>
+
+  {# Drill-down overlay (populated by JS click handlers) #}
+  <div class="drilldown-overlay" id="drilldown-overlay" onclick="if(event.target===this)closeDrilldown()">
+    <div class="drilldown-panel" id="drilldown-panel"></div>
+  </div>
+
+  {# ECharts library, inlined from vendor/echarts.min.js #}
+  <script>{{ echarts_js|safe }}</script>
+
+  {# Chart initialization #}
+  <script>
+    const profileData = {{ profile_json|safe }};
+
+    // ── Status breakdown donut chart ────────────────────────────
+    const statusData = profileData.metrics.status_breakdown.value;
+    const statusColors = {
+      allowed: '#10b981',
+      pending: '#f59e0b',
+      abandoned: '#ef4444',
+      other: '#94a3b8'
+    };
+    const statusChart = echarts.init(document.getElementById('chart-status'));
+    statusChart.setOption({
+      tooltip: {
+        trigger: 'item',
+        formatter: '{b}: <strong>{c}</strong> ({d}%)'
+      },
+      legend: {
+        bottom: 0,
+        icon: 'circle',
+        textStyle: { color: '#64748b', fontSize: 12, fontWeight: 500 }
+      },
+      series: [{
+        type: 'pie',
+        radius: ['55%', '78%'],
+        center: ['50%', '42%'],
+        avoidLabelOverlap: false,
+        label: { show: false },
+        labelLine: { show: false },
+        data: Object.entries(statusData).map(([k, v]) => ({
+          name: k.charAt(0).toUpperCase() + k.slice(1),
+          value: v,
+          itemStyle: { color: statusColors[k] || '#94a3b8' }
+        }))
+      }]
+    });
+
+    // ── Filings by year bar chart ───────────────────────────────
+    const years = {};
+    profileData.apps.forEach(a => {
+      const y = (a.filing_date || '').slice(0, 4);
+      if (y) years[y] = (years[y] || 0) + 1;
+    });
+    const sortedYears = Object.keys(years).sort();
+    const filingsChart = echarts.init(document.getElementById('chart-filings'));
+    filingsChart.setOption({
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: params => `${params[0].axisValue}: <strong>${params[0].value}</strong> cases`
+      },
+      grid: { left: 48, right: 20, top: 20, bottom: 32 },
+      xAxis: {
+        type: 'category',
+        data: sortedYears,
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisTick: { show: false },
+        axisLabel: { color: '#64748b', fontSize: 12 }
+      },
+      yAxis: {
+        type: 'value',
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+        axisLabel: { color: '#64748b', fontSize: 12 }
+      },
+      series: [{
+        type: 'bar',
+        data: sortedYears.map(y => years[y]),
+        itemStyle: { color: '#2563eb', borderRadius: [4, 4, 0, 0] },
+        barMaxWidth: 44
+      }]
+    });
+
+    // ── Actions-to-allowance histogram ────────────────────────────
+    const histEl = document.getElementById('chart-actions-histogram');
+    if (histEl && profileData.disposition_stats) {
+      const histData = profileData.disposition_stats.actions_to_allowance_histogram.value;
+      const histKeys = Object.keys(histData).map(Number).sort((a, b) => a - b);
+      const histLabels = histKeys.map(k => k === 0 ? '1st action' : k + ' OA' + (k > 1 ? 's' : ''));
+      const histValues = histKeys.map(k => histData[k]);
+      const histChart = echarts.init(histEl);
+      histChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: params => `${params[0].name}: <strong>${params[0].value}</strong> app${params[0].value !== 1 ? 's' : ''} allowed`
+        },
+        grid: { left: 72, right: 20, top: 8, bottom: 28 },
+        xAxis: {
+          type: 'category',
+          data: histLabels,
+          axisLine: { lineStyle: { color: '#cbd5e1' } },
+          axisTick: { show: false },
+          axisLabel: { color: '#64748b', fontSize: 11 }
+        },
+        yAxis: {
+          type: 'value',
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+          axisLabel: { color: '#64748b', fontSize: 11 },
+          minInterval: 1
+        },
+        series: [{
+          type: 'bar',
+          data: histValues,
+          itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] },
+          barMaxWidth: 36
+        }]
+      });
+      window.addEventListener('resize', () => histChart.resize());
+    }
+
+    // ── RCE cycles histogram ──────────────────────────────────────
+    const rceEl = document.getElementById('chart-rce-histogram');
+    if (rceEl && profileData.winning_patterns && profileData.winning_patterns.rce_histogram_allowed) {
+      const rceData = profileData.winning_patterns.rce_histogram_allowed.value || {};
+      const rceOrder = ['0', '1', '2', '3+'].filter(k => k in rceData);
+      const rceLabels = rceOrder.map(k => k === '0' ? 'No RCE' : k + ' RCE' + (k !== '1' ? 's' : ''));
+      const rceValues = rceOrder.map(k => rceData[k]);
+      const rceChart = echarts.init(rceEl);
+      rceChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: params => `${params[0].name}: <strong>${params[0].value}</strong> allowed case${params[0].value !== 1 ? 's' : ''}`
+        },
+        grid: { left: 72, right: 20, top: 8, bottom: 28 },
+        xAxis: {
+          type: 'category',
+          data: rceLabels,
+          axisLine: { lineStyle: { color: '#cbd5e1' } },
+          axisTick: { show: false },
+          axisLabel: { color: '#64748b', fontSize: 11 }
+        },
+        yAxis: {
+          type: 'value',
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+          axisLabel: { color: '#64748b', fontSize: 11 },
+          minInterval: 1
+        },
+        series: [{
+          type: 'bar',
+          data: rceValues,
+          itemStyle: { color: '#2563eb', borderRadius: [4, 4, 0, 0] },
+          barMaxWidth: 36
+        }]
+      });
+      window.addEventListener('resize', () => rceChart.resize());
+    }
+
+    // ── Rejection fingerprint horizontal bar chart ────────────────
+    const rejEl = document.getElementById('chart-rejection');
+    if (rejEl && profileData.rejection_fingerprint) {
+      const rBasis = profileData.rejection_fingerprint.rejections_by_basis.value;
+      const basisOrder = ['103', '102', '101', '112', 'DP'];
+      const basisLabels = basisOrder.map(b => '§' + b);
+      const basisValues = basisOrder.map(b => rBasis[b] || 0);
+      const basisColors = {
+        '103': '#2563eb', '102': '#7c3aed', '101': '#dc2626',
+        '112': '#ea580c', 'DP': '#64748b'
+      };
+      const rejChart = echarts.init(rejEl);
+      rejChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: params => `${params[0].name}: <strong>${params[0].value}</strong> rejections`
+        },
+        grid: { left: 48, right: 24, top: 8, bottom: 24 },
+        xAxis: {
+          type: 'value',
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+          axisLabel: { color: '#64748b', fontSize: 12 }
+        },
+        yAxis: {
+          type: 'category',
+          data: basisLabels,
+          inverse: true,
+          axisLine: { lineStyle: { color: '#cbd5e1' } },
+          axisTick: { show: false },
+          axisLabel: { color: '#0f172a', fontSize: 13, fontWeight: 600 }
+        },
+        series: [{
+          type: 'bar',
+          data: basisValues.map((v, i) => ({
+            value: v,
+            itemStyle: { color: basisColors[basisOrder[i]] || '#94a3b8', borderRadius: [0, 4, 4, 0] }
+          })),
+          barMaxWidth: 28
+        }]
+      });
+      window.addEventListener('resize', () => rejChart.resize());
+    }
+
+    // Responsive resize
+    window.addEventListener('resize', () => {
+      statusChart.resize();
+      filingsChart.resize();
+    });
+
+    // ── Drill-down panel ──────────────────────────────────────────
+    function openDrilldown(title, subtitle, apps, provenance) {
+      const panel = document.getElementById('drilldown-panel');
+      const overlay = document.getElementById('drilldown-overlay');
+      let html = `<button class="close-btn" onclick="closeDrilldown()">Close</button>`;
+      html += `<h3>${title}</h3>`;
+      html += `<div class="subtitle">${subtitle}</div>`;
+      if (apps && apps.length > 0) {
+        html += `<table><thead><tr><th>App</th><th>Title</th><th>Filed</th><th>Status</th></tr></thead><tbody>`;
+        apps.slice(0, 50).forEach(a => {
+          const statusClass = {allowed:'badge-allowed',pending:'badge-pending',abandoned:'badge-abandoned'}[a.status_bucket] || 'badge-other';
+          html += `<tr>
+            <td><a href="https://patentcenter.uspto.gov/applications/${a.application_number}" target="_blank" style="color: var(--accent); text-decoration: none;"><code>${a.application_number}</code></a></td>
+            <td>${(a.title||'').slice(0,55)}${(a.title||'').length>55?'…':''}</td>
+            <td>${a.filing_date||''}</td>
+            <td><span class="badge ${statusClass}">${a.status_bucket||'?'}</span></td>
+          </tr>`;
+        });
+        html += `</tbody></table>`;
+        if (apps.length > 50) html += `<div style="margin-top:8px;color:var(--text-muted);font-size:12px;">Showing first 50 of ${apps.length} apps.</div>`;
+      }
+      if (provenance) {
+        html += `<dl class="provenance">`;
+        if (provenance.threshold) html += `<dt>Threshold</dt><dd>${provenance.threshold}</dd>`;
+        if (provenance.what_would_change_it) html += `<dt>What would change it</dt><dd>${provenance.what_would_change_it}</dd>`;
+        if (provenance.source_calls && provenance.source_calls.length) html += `<dt>Source call</dt><dd><code>${provenance.source_calls[0]}</code></dd>`;
+        html += `</dl>`;
+      }
+      panel.innerHTML = html;
+      overlay.classList.add('active');
+    }
+    function closeDrilldown() {
+      document.getElementById('drilldown-overlay').classList.remove('active');
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrilldown(); });
+
+    // ── Chart click handlers — drill into underlying apps ──────
+    // Status donut: click a slice to see apps in that bucket
+    statusChart.on('click', function(params) {
+      const bucket = params.name.toLowerCase();
+      const apps = profileData.apps.filter(a => a.status_bucket === bucket);
+      openDrilldown(
+        `${params.name}: ${params.value} applications`,
+        `All apps in the "${bucket}" status bucket for ${profileData.examiner}.`,
+        apps,
+        profileData.metrics.status_breakdown
+      );
+    });
+
+    // Rejection fingerprint: click a bar to see apps with that basis
+    if (rejEl && profileData.rejection_fingerprint) {
+      const rejChartEl = echarts.getInstanceByDom(rejEl);
+      if (rejChartEl) {
+        rejChartEl.on('click', function(params) {
+          const basis = params.name.replace('§', '');
+          const sourceApps = profileData.rejection_fingerprint.rejections_by_basis.source_apps || [];
+          const apps = profileData.apps.filter(a => sourceApps.includes(a.application_number));
+          openDrilldown(
+            `${params.name} rejections: ${params.value} records`,
+            `Apps in ${profileData.examiner}'s docket that received ${params.name} rejections.`,
+            apps,
+            profileData.rejection_fingerprint.rejections_by_basis
+          );
+        });
+      }
+    }
+
+    // Filings-by-year bar: click to see apps filed in that year
+    filingsChart.on('click', function(params) {
+      const year = params.name;
+      const apps = profileData.apps.filter(a => (a.filing_date || '').startsWith(year));
+      openDrilldown(
+        `Filed in ${year}: ${apps.length} applications`,
+        `Applications in ${profileData.examiner}'s docket originally filed in ${year}.`,
+        apps,
+        profileData.metrics.sample_size
+      );
+    });
+
+    // Actions-to-allowance histogram: click to see apps with that OA count
+    if (histEl && profileData.disposition_stats) {
+      const histChartEl = echarts.getInstanceByDom(histEl);
+      if (histChartEl) {
+        const oaCounts = profileData.rejection_fingerprint
+          ? profileData.rejection_fingerprint.per_app_oa_count || {}
+          : {};
+        histChartEl.on('click', function(params) {
+          const oaTarget = parseInt(params.name) || 0;
+          const allowedApps = profileData.apps.filter(a => a.status_bucket === 'allowed');
+          const matching = allowedApps.filter(a => (oaCounts[a.application_number] || 0) === oaTarget);
+          openDrilldown(
+            `Allowed after ${oaTarget} OA${oaTarget !== 1 ? 's' : ''}: ${matching.length} applications`,
+            `Applications that reached allowance after ${oaTarget} rejecting office action${oaTarget !== 1 ? 's' : ''}.`,
+            matching,
+            profileData.disposition_stats.actions_to_allowance_histogram
+          );
+        });
+      }
+    }
+
+    // ── Download as self-contained HTML ─────────────────────────
+    function downloadHTML() {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const examiner = profileData.examiner.replace(/[^a-zA-Z0-9]/g, '_');
+      const au = profileData.art_unit;
+      const date = profileData.generated_at.slice(0, 10);
+      a.href = url;
+      a.download = `${examiner}_AU${au}_${date}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
