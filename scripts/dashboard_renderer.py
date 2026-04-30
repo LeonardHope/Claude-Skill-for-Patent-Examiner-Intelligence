@@ -17,9 +17,21 @@ matter folder, or opened 5 years from now with the same result.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+
+def _slugify_examiner(examiner: str) -> str:
+    """Slug-safe examiner name: keep alphanumerics, replace anything else
+    with hyphens, collapse runs of hyphens, strip leading/trailing hyphens.
+
+    "LABOGIN, DORETHEA L" → "LABOGIN-DORETHEA-L"
+    "Chen, Sarah M." → "Chen-Sarah-M"
+    """
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", examiner or "").strip("-")
+    return slug or "examiner"
 
 try:
     from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -88,12 +100,34 @@ def render_dashboard(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     if filename is None:
-        key = profile.get("cache_key")
-        if key:
-            filename = f"{key}.html"
+        examiner = profile.get("examiner", "")
+        art_unit = profile.get("art_unit", "")
+        # Use the profile's generated_at date so re-rendering a cached
+        # profile preserves the date the data was actually fetched, not
+        # the date of the re-render. Falls back to today if missing.
+        date_str = ""
+        try:
+            gen = profile.get("generated_at", "")
+            if gen:
+                date_str = datetime.fromisoformat(
+                    gen.replace("Z", "+00:00")
+                ).strftime("%Y-%m-%d")
+        except (ValueError, TypeError):
+            date_str = ""
+        if not date_str:
+            date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+        if examiner:
+            slug = _slugify_examiner(examiner)
+            base = f"{slug}-AU{art_unit}" if art_unit else slug
+            filename = f"{base}-{date_str}.html"
         else:
-            ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-            filename = f"profile-{ts}.html"
+            key = profile.get("cache_key")
+            if key:
+                filename = f"{key}-{date_str}.html"
+            else:
+                ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+                filename = f"profile-{ts}.html"
 
     # Sort apps by filing date (desc) for the recent-applications table.
     # Each app already carries a pre-computed ``status_bucket`` from the
