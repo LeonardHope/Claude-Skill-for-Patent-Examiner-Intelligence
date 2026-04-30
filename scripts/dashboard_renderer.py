@@ -102,13 +102,29 @@ def render_dashboard(
     if filename is None:
         examiner = profile.get("examiner", "")
         art_unit = profile.get("art_unit", "")
+        # Use the profile's generated_at date so re-rendering a cached
+        # profile preserves the date the data was actually fetched, not
+        # the date of the re-render. Falls back to today if missing.
+        date_str = ""
+        try:
+            gen = profile.get("generated_at", "")
+            if gen:
+                date_str = datetime.fromisoformat(
+                    gen.replace("Z", "+00:00")
+                ).strftime("%Y-%m-%d")
+        except (ValueError, TypeError):
+            date_str = ""
+        if not date_str:
+            date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
         if examiner:
             slug = _slugify_examiner(examiner)
-            filename = f"{slug}-AU{art_unit}.html" if art_unit else f"{slug}.html"
+            base = f"{slug}-AU{art_unit}" if art_unit else slug
+            filename = f"{base}-{date_str}.html"
         else:
             key = profile.get("cache_key")
             if key:
-                filename = f"{key}.html"
+                filename = f"{key}-{date_str}.html"
             else:
                 ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
                 filename = f"profile-{ts}.html"
